@@ -95,13 +95,12 @@ bool SimModule::Start() {
 }
 
 void SimModule::Shutdown() {
-  // 1) Từ giờ CmdCallback (chạy inline trong thread điều khiển 1 kHz) sẽ bỏ qua.
+  // 1) Stop CmdCallback.
   running_.store(false, std::memory_order_release);
 
-  // 2) Dừng render thread TRƯỚC khi giải phóng m_/d_ (render thread đọc thẳng m_/d_ mỗi frame).
-  //    RenderLoop() kết thúc thì tự đặt exitrequest = 2.
+  // 2) Stop render thread before freeing m_/d_ (exitrequest becomes 2).
   if (sim_) {
-    int expected = 0;  // nếu cửa sổ đã bị đóng, RenderLoop đã đặt =2 rồi: đừng ghi đè
+    int expected = 0;  // don't overwrite if already 2
     sim_->exitrequest.compare_exchange_strong(expected, 1);
     for (int i = 0; i < 400 && sim_->exitrequest.load() != 2; ++i) {
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -112,7 +111,7 @@ void SimModule::Shutdown() {
     }
   }
 
-  // 3) Giữ mutex để chắc chắn không có CmdCallback đang dở dang, rồi mới giải phóng.
+  // 3) Lock to wait for in-flight CmdCallback, then free.
   std::unique_lock<std::recursive_mutex> lock;
   if (sim_) lock = std::unique_lock<std::recursive_mutex>(sim_->mtx);
   free(ctrl_noise_);
@@ -125,7 +124,7 @@ void SimModule::Shutdown() {
 }
 
 void SimModule::CmdCallback(const std::shared_ptr<const my_ros2_proto::msg::JointCommand>& msg) {
-  if (!running_.load(std::memory_order_acquire)) return;  // chưa Start xong hoặc đã Shutdown
+  if (!running_.load(std::memory_order_acquire)) return;  // not started or shut down
   sensor_msgs::msg::Imu imu_data_msg;
   sensor_msgs::msg::JointState joint_states_msg;
 
@@ -135,7 +134,7 @@ void SimModule::CmdCallback(const std::shared_ptr<const my_ros2_proto::msg::Join
   }
 
   const std::unique_lock<std::recursive_mutex> lock(sim_->mtx);
-  if (!running_.load(std::memory_order_acquire) || !d_) return;  // kiểm tra lại dưới lock (Shutdown có thể vừa chạy)
+  if (!running_.load(std::memory_order_acquire) || !d_) return;  // re-check under lock
   WriteMotorCmd(*msg);
   mj_step(m_, d_);
   ReadSensorData(imu_data_msg, joint_states_msg);
@@ -191,7 +190,7 @@ void SimModule::WriteMotorCmd(my_ros2_proto::msg::JointCommand cmd) {
   motor_torque_ = target_tq_ + (target_q_ - q) * kp_ + (target_dq_ - dq) * kd_;
   d_->ctrl = motor_torque_.data();
 
-  // 添加控制噪声
+  // add control noise
   if (sim_->ctrl_noise_std) {
     mjtNum rate = mju_exp(-m_->opt.timestep / mju_max(sim_->ctrl_noise_rate, mjMINVAL));
     mjtNum scale = sim_->ctrl_noise_std * mju_sqrt(1-rate*rate);

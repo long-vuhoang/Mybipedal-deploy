@@ -1,20 +1,4 @@
-/*
- * @brief XyberController – public singleton façade (SocketCAN build).
- *
- * API changes from the EtherCAT build
- * ─────────────────────────────────────
- *  • CreateDcu(name, ecat_id)            →  CreateDevice(name, {4 interfaces})
- *  • AttachActuator(dcu, CtrlChannel, …) →  AttachActuator(device, bus_idx, …)
- *  • Start(ifname, cycle_ns, enable_dc)  →  Start(cycle_ns)
- *
- * Everything else (Enable/Disable, Get/Set position/velocity/effort, MIT mode,
- * SetRealtime, Stop) is unchanged.
- *
- * IMU note
- * ────────
- * The original DCU IMU was an EtherCAT-specific peripheral.  Stub methods are
- * provided; a CAN-based IMU driver can be wired in by subclassing CanDevice.
- */
+// XyberController: singleton facade over CanDevice (SocketCAN).
 
 #pragma once
 
@@ -42,40 +26,20 @@ class XyberController {
   /** @brief Return version string "major.minor.patch". */
   std::string GetVersion();
 
-  /* ── Configuration (call before Start()) ─────────────────────────────── */
+  /* Configuration (call before Start()) */
 
-  /**
-   * @brief Create a CanDevice backed by up to 4 SocketCAN interfaces.
-   *
-   * @param name        Unique device name.
-   * @param interfaces  Array of 4 interface strings.  Pass "" for unused buses.
-   *                    Example: {"can0", "can1", "can2", "can3"}
-   */
+  // interfaces: 4 names, "" for unused buses.
   bool CreateDevice(const std::string& name,
                     std::array<std::string, CONTROLLER_MAX_CAN_BUSES> interfaces);
 
-  /**
-   * @brief Attach an actuator to one bus of a previously created device.
-   *
-   * @param device_name  Name passed to CreateDevice().
-   * @param bus_idx      Bus index 0–3.
-   * @param type         Actuator model (RS00, RS02, RS05).
-   * @param actr_name    Globally unique actuator name for later lookup.
-   * @param can_id       CAN node id on that bus: 1, 2, or 3.
-   */
+  // bus_idx: 0..3, can_id: 1..3
   bool AttachActuator(const std::string& device_name,
                       uint8_t            bus_idx,
                       ActuatorType       type,
                       const std::string& actr_name,
                       uint8_t            can_id);
 
-  /**
-   * @brief Configure the realtime control-loop thread.
-   *
-   * Must be called before Start().
-   * @param rt_priority  SCHED_FIFO priority [0,99].  -1 = normal scheduler.
-   * @param bind_cpu     CPU core to pin the thread.  -1 = no affinity.
-   */
+  // Call before Start(). -1 to skip.
   bool SetRealtime(int rt_priority, int bind_cpu);
 
   /**
@@ -87,23 +51,20 @@ class XyberController {
   /** @brief Stop all device control loops and join threads. */
   void Stop();
 
- public: /* ── Actuator API ──────────────────────────────────────────────── */
+ public: /* Actuator API  */
 
   bool EnableAllActuator();
   bool EnableActuator(const std::string& name);
   bool DisableAllActuator();
   bool DisableActuator(const std::string& name);
 
-  /**
-   * @brief Read motor temperature.
-   * @return Temperature in °C (implementation-defined units for OmniPicker).
-   */
+  // Temperature in deg C.
   float GetTempure(const std::string& name);
 
   ActuatorState GetPowerState(const std::string& name);
   ActuatorMode  GetMode(const std::string& name);
 
-  /** @return Torque / current in Nm (PowerFlowR) or normalised 0–1 (others). */
+  /** @return Torque in Nm. */
   float GetEffort(const std::string& name);
 
   /** @return Angular velocity in rad/s. */
@@ -118,18 +79,7 @@ class XyberController {
   /** @brief Override the MIT parameter set for an actuator. */
   void SetMitParam(const std::string& name, MitParam param);
 
-  /**
-   * @brief Send a MIT (model-based impedance-torque) command.
-   *
-   * For PowerFlowL / OmniPicker only pos and effort are used;
-   * pass 0 for vel, kp, kd.
-   *
-   * @param pos     Target position (rad)
-   * @param vel     Target velocity (rad/s)
-   * @param effort  Feed-forward torque (Nm)
-   * @param kp      Position gain
-   * @param kd      Velocity / damping gain
-   */
+  // MIT command: pos (rad), vel (rad/s), effort (Nm), kp, kd.
   void SetMitCmd(const std::string& name,
                  float pos, float vel, float effort, float kp, float kd);
 

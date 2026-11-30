@@ -1,22 +1,4 @@
-/**
- * @file example_usage.cpp
- * @brief Ví dụ sử dụng XyberController với SocketCAN.
- *
- * Hardware giả định:
- *   1 thiết bị vật lý, 4 CAN bus (can0–can3)
- *   Bus 0: 3 động cơ PowerFlowR86  (can_id 1, 2, 3)
- *   Bus 1: 2 động cơ PowerFlowR52  (can_id 1, 2)
- *   Bus 2: 1 động cơ PowerFlowL28  (can_id 1)
- *   Bus 3: 1 gripper OmniPicker     (can_id 1)
- *
- * So sánh với API EtherCAT cũ:
- * ─────────────────────────────
- *  EtherCAT (cũ)                       SocketCAN (mới)
- *  ─────────────────────────────────── ─────────────────────────────────────
- *  CreateDcu("dcu1", ecat_id=1)        CreateDevice("dev1", {"can0","can1","can2","can3"})
- *  AttachActuator("dcu1",CTRL_CH1,...) AttachActuator("dev1", bus_idx=0, ...)
- *  Start("eth0", 1e6, true)            Start(1'000'000)   ← cycle_ns only
- */
+// XyberController example over SocketCAN (can0-can3).
 
 #include "xyber_controller.h"
 
@@ -30,11 +12,10 @@ using namespace std::chrono_literals;
 int main() {
   auto* ctrl = XyberController::GetInstance();
 
-  // ── 1. Tạo thiết bị với 4 CAN interface ──────────────────────────────────
+  // 1. Create device with 4 CAN buses
   ctrl->CreateDevice("arm", {"can0", "can1", "can2", "can3"});
 
-  // ── 2. Gắn động cơ: (device, bus_idx, type, name, can_id) ────────────────
-  // Bus 0 – tối đa 3 động cơ
+  // 2. Attach motors: (device, bus_idx, type, name, can_id)
   ctrl->AttachActuator("arm", 0, ActuatorType::Robstride_00, "a", 1);
   ctrl->AttachActuator("arm", 0, ActuatorType::Robstride_02, "b", 2);
   ctrl->AttachActuator("arm", 1, ActuatorType::Robstride_00, "c", 1);
@@ -44,20 +25,20 @@ int main() {
   ctrl->AttachActuator("arm", 3, ActuatorType::Robstride_00, "g", 3);
   ctrl->AttachActuator("arm", 3, ActuatorType::Robstride_00, "h", 4);
 
-  // ── 3. Tuỳ chọn: đặt realtime ────────────────────────────────────────────
+  // 3. Optional realtime
   ctrl->SetRealtime(/*rt_priority=*/80, /*bind_cpu=*/3);
 
-  // ── 4. Start: khởi động control-loop threads ──────────────────────────────
+  // 4. Start control threads
   if (!ctrl->Start(/*cycle_ns=*/1'000'000)) {  // 1 ms
     return -1;
   }
 
-  // ── 5. Enable ─────────────────────────────────────────────────────────────
+  // 5. Enable
   ctrl->EnableAllActuator();
-  // Hoặc từng actuator:
+  // or per actuator:
   // ctrl->EnableActuator("shoulder_pitch");
 
-  // ── 6. MIT control loop ───────────────────────────────────────────────────
+  // 6. MIT control loop
   float dt = 0;
   float pos_begin = ctrl->GetPosition("a");
   for (size_t i = 0; i < 100 * 30; i++) {
@@ -85,7 +66,7 @@ int main() {
     std::this_thread::sleep_for(10ms);
   }
 
-  // ── 7. Shutdown ───────────────────────────────────────────────────────────
+  // 7. Shutdown
   ctrl->DisableAllActuator();
   ctrl->Stop();
   return 0;

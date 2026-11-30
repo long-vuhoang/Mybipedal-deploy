@@ -13,7 +13,7 @@ using namespace std::chrono_literals;
 
 namespace xyber {
 
-// ── Construction / destruction ───────────────────────────────────────────────
+// Construction / destruction
 
 CanDevice::CanDevice(std::string name,
                      std::array<std::string, MAX_CAN_BUSES> interfaces)
@@ -32,7 +32,7 @@ CanDevice::~CanDevice() {
   /* buses_ unique_ptrs → CanBus dtors → delete all owned actuators. */
 }
 
-// ── Actuator registration ────────────────────────────────────────────────────
+// Actuator registration
 
 bool CanDevice::AttachActuator(uint8_t bus_idx, ActuatorType type,
                                const std::string& actr_name, uint8_t can_id) {
@@ -57,11 +57,6 @@ bool CanDevice::AttachActuator(uint8_t bus_idx, ActuatorType type,
     return false;
   }
 
-  /*
-   * Allocate the concrete actuator.  CtrlChannel is a legacy field kept for
-   * binary compatibility with Actuator base; it has no routing meaning here
-   * (CanBus uses can_id directly).
-   */
   Actuator* actr = nullptr;
   switch (type) {
     case ActuatorType::Robstride_00:
@@ -97,7 +92,7 @@ bool CanDevice::AttachActuator(uint8_t bus_idx, ActuatorType type,
   return true;
 }
 
-// ── Life-cycle ────────────────────────────────────────────────────────────────
+// Life-cycle
 
 bool CanDevice::Start(uint64_t cycle_ns, int rt_priority, int bind_cpu) {
   if (is_running_) {
@@ -119,13 +114,9 @@ void CanDevice::Stop() {
   LOG_INFO("[CanDevice %s] Stopped.", name_.c_str());
 }
 
-// ── Control loop ─────────────────────────────────────────────────────────────
+// Control loop
 
 void CanDevice::ControlLoop(uint64_t cycle_ns, int rt_priority, int bind_cpu) {
-  /*
-   * Apply realtime scheduling/affinity via the existing utility.
-   * Thread name is truncated to 15 chars by the kernel.
-   */
   xyber_utils::SetRealTimeThread(
       pthread_self(),
       ("can_" + name_).substr(0, 15),
@@ -146,14 +137,14 @@ void CanDevice::ControlLoop(uint64_t cycle_ns, int rt_priority, int bind_cpu) {
   }
 }
 
-// ── Internal helper ───────────────────────────────────────────────────────────
+// Internal helper
 
 CanBus* CanDevice::FindBus(const std::string& name) {
   auto it = actuator_bus_map_.find(name);
   return (it != actuator_bus_map_.end()) ? it->second : nullptr;
 }
 
-// ── Enable / Disable ─────────────────────────────────────────────────────────
+// Enable / Disable
 
 bool CanDevice::EnableAllActuator() {
   for (auto& bus : buses_) {
@@ -179,7 +170,7 @@ bool CanDevice::DisableActuator(const std::string& name) {
   return bus && bus->DisableActuator(name);
 }
 
-// ── Config ────────────────────────────────────────────────────────────────────
+// Config
 
 void CanDevice::ClearError(const std::string& name) {
   if (auto* bus = FindBus(name)) bus->ClearError(name);
@@ -193,7 +184,7 @@ void CanDevice::SaveConfig(const std::string& name) {
   if (auto* bus = FindBus(name)) bus->SaveConfig(name);
 }
 
-// ── Getters ───────────────────────────────────────────────────────────────────
+// Getters
 
 float CanDevice::GetTempure(const std::string& name) {
   auto* bus = FindBus(name);
@@ -235,7 +226,7 @@ float CanDevice::GetPosition(const std::string& name) {
   return bus ? bus->GetPosition(name) : 0.0f;
 }
 
-// ── Setters ───────────────────────────────────────────────────────────────────
+// Setters
 
 void CanDevice::SetEffort(const std::string& name, float cur) {
   if (auto* bus = FindBus(name)) bus->SetEffort(name, cur);

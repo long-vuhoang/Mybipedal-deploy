@@ -6,10 +6,8 @@
 #include <cstdlib>
 #include <vector>
 
-// ============================================================================
-//  6×8 pixel font  –  printable ASCII 0x20 … 0x7F
-//  Each entry = 6 bytes.  Byte = one column of 8 pixels; bit-0 is the top row.
-// ============================================================================
+//  6×8 pixel font  -  printable ASCII 0x20 … 0x7F
+// Each entry = 6 bytes.  Byte = one column of 8 pixels; bit-0 is the top row.
 static const uint8_t FONT_6x8[96][6] = {
     {0x00,0x00,0x00,0x00,0x00,0x00}, // 0x20  (space)
     {0x00,0x00,0x5F,0x00,0x00,0x00}, // 0x21  !
@@ -109,9 +107,7 @@ static const uint8_t FONT_6x8[96][6] = {
     {0x08,0x1C,0x2A,0x08,0x08,0x00}, // 0x7F  ←
 };
 
-// ============================================================================
-//  Constructor / Init
-// ============================================================================
+// Constructor / Init
 OledDriver::OledDriver(std::unique_ptr<I2CDevice> i2c)
     : i2c_(std::move(i2c)) {}
 
@@ -139,9 +135,7 @@ bool OledDriver::init() {
   });
 }
 
-// ============================================================================
-//  Low-level I²C helpers
-// ============================================================================
+// Low-level I²C helpers
 bool OledDriver::sendCmd(uint8_t cmd) {
   const uint8_t buf[2] = {0x00, cmd}; // control byte 0x00 = command
   return i2c_->write(std::span<const uint8_t>{buf, 2});
@@ -161,9 +155,7 @@ bool OledDriver::sendData(std::span<const uint8_t> data) {
   return i2c_->write(buf);
 }
 
-// ============================================================================
-//  Framebuffer ops
-// ============================================================================
+// Framebuffer ops
 void OledDriver::clear(bool on) {
   buf_.fill(on ? 0xFF : 0x00);
 }
@@ -174,9 +166,7 @@ void OledDriver::display() {
   sendData(buf_);
 }
 
-// ============================================================================
-//  Pixel
-// ============================================================================
+// Pixel
 void OledDriver::setPixel(int x, int y, bool on) {
   if (x < 0 || x >= WIDTH || y < 0 || y >= HEIGHT) return;
   const int idx = (y / 8) * WIDTH + x;
@@ -190,9 +180,7 @@ bool OledDriver::getPixel(int x, int y) const {
   return (buf_[(y / 8) * WIDTH + x] >> (y % 8)) & 1;
 }
 
-// ============================================================================
-//  Lines & shapes
-// ============================================================================
+// Lines & shapes
 void OledDriver::drawHLine(int x, int y, int w, bool on) {
   for (int i = 0; i < w; ++i) setPixel(x + i, y, on);
 }
@@ -248,9 +236,7 @@ void OledDriver::fillCircle(int cx, int cy, int r, bool on) {
       if (x*x + y*y <= r*r) setPixel(cx+x, cy+y, on);
 }
 
-// ============================================================================
-//  Text
-// ============================================================================
+// Text
 void OledDriver::drawChar(int x, int y, char c, bool on, uint8_t scale) {
   if (c < 0x20 || c > 0x7F) c = '?';
   const uint8_t* glyph = FONT_6x8[static_cast<uint8_t>(c) - 0x20];
@@ -282,9 +268,7 @@ int OledDriver::textWidth(std::string_view str, uint8_t scale) const {
   return static_cast<int>(str.size()) * FONT_W * scale;
 }
 
-// ============================================================================
-//  Display control
-// ============================================================================
+// Display control
 void OledDriver::setSleep(bool sleep) {
   sendCmd(sleep ? 0xAE : 0xAF);
 }
@@ -297,9 +281,7 @@ void OledDriver::setContrast(uint8_t contrast) {
   sendCmds({0x81, contrast});
 }
 
-// ============================================================================
-//  Convenience: horizontal progress bar
-// ============================================================================
+// Convenience: horizontal progress bar
 void OledDriver::drawBar(int x, int y, int w, int h, int pct, bool on) {
   pct = std::clamp(pct, 0, 100);
   drawRect(x, y, w, h, on);

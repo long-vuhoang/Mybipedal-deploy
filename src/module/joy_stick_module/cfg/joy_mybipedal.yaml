@@ -1,4 +1,4 @@
-freq: 20   # 数据发布频率，单位：Hz
+freq: 20   # publish rate, Hz
 
 float_pubs:
   - topic_name: /idle_mode
@@ -26,6 +26,6 @@ twist_pubs:
       linear-x: 1
       linear-y: 0
       angular-z: 3
-    # twist的线速度和角速度限制
+    # twist linear/angular limits
     velocity_limit_lb: [-0.5, -0.3, -0.5]
     velocity_limit_ub: [0.5, 0.3, 0.5]

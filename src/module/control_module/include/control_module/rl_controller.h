@@ -108,7 +108,7 @@ class RLController : public ControllerBase {
     vector3_t projected_gravity;
   } propri_;
 
-  // debug trace obs/est/cmd/action @ policy rate (bật bằng env MYBIPEDAL_LOG_DIR)
+  // debug trace at policy rate (env MYBIPEDAL_LOG_DIR)
   RingTrace obs_trace_;
   std::vector<float> obs_row_;
 

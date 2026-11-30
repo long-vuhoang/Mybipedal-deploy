@@ -1,13 +1,4 @@
-// =============================================================================
-//  example/main.cpp  –  Standalone OLED SSD1306 test (no AimRT)
-//
-//  Exercises the OledDriver and I2CDevice without any ROS2 / AimRT dependency.
-//  Useful for hardware bringup and visual sanity-checks on Radxa 5B+.
-//
-//  Build:  (handled by oled/example/CMakeLists.txt)
-//    cmake -B build -S . && cmake --build build
-//    sudo ./build/oled_example
-// =============================================================================
+// Standalone OLED test without AimRT. Run: sudo ./build/oled_example
 
 #include "oled_driver.hpp"
 #include "i2c.h"
@@ -27,7 +18,7 @@ int main() {
   std::printf("=== OLED SSD1306 standalone example (%s @ 0x%02X) ===\n",
               kI2CDev, kOledAddr);
 
-  // ── Init ──────────────────────────────────────────────────────────────────
+  // Init
   auto i2c = std::make_unique<I2CDevice>(kI2CDev, kOledAddr);
   if (!i2c->open()) {
     std::fprintf(stderr, "FATAL: cannot open %s\n", kI2CDev);
@@ -39,7 +30,7 @@ int main() {
     return 1;
   }
 
-  // ── Splash ────────────────────────────────────────────────────────────────
+  // Splash
   oled.clear();
   oled.drawString(10, 0,  "MyBipedal", true, 2);
   oled.drawHLine(0, 18, 128, true);
@@ -49,7 +40,7 @@ int main() {
   oled.display();
   std::this_thread::sleep_for(2s);
 
-  // ── Primitives demo ───────────────────────────────────────────────────────
+  // Primitives demo
   for (int frame = 0; frame < 60; ++frame) {
     oled.clear();
     int cx = 20 + frame % 88;
@@ -62,7 +53,7 @@ int main() {
     std::this_thread::sleep_for(40ms);
   }
 
-  // ── Blank & done ──────────────────────────────────────────────────────────
+  // Blank & done
   oled.clear();
   oled.display();
   oled.setSleep(true);

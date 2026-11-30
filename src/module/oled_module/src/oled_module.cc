@@ -1,22 +1,4 @@
-// =============================================================================
-//  oled_module.cc  –  AimRT module: SSD1306 OLED display driver
-//
-//  Thread model (RK3588 priority rationale):
-//    ┌─ AimRT executor "oled_pub_thread"  ─────────────── inherited priority ─┐
-//    │   MainLoop()  – UI event loop (200 ms tick)                             │
-//    │   AimRT subscriber callbacks – fill SharedData                         │
-//    └────────────────────────────────────────────────────────────────────────┘
-//    ┌─ std::thread  gpio_thread_   [SCHED_OTHER, nice +19] ──── lowest ───────┐
-//    │   Polls encoder + buttons at 2 kHz via libgpiod                         │
-//    └────────────────────────────────────────────────────────────────────────┘
-//    ┌─ std::thread  stats_thread_  [SCHED_OTHER, nice +19] ──── lowest ───────┐
-//    │   Reads /proc/stat, /proc/meminfo, /sys thermal  ~1 Hz                  │
-//    └────────────────────────────────────────────────────────────────────────┘
-//
-//  The two std::threads are deliberately pinned to the lowest OS scheduling
-//  priority (nice +19) so they never compete with policy inference, IMU
-//  streaming, or joint control tasks.
-// =============================================================================
+// OLED module. GPIO and stats threads run at nice +19 to stay out of the way of RT tasks.
 
 #include "oled_module/oled_module.h"
 
@@ -42,9 +24,7 @@ using namespace std::chrono_literals;
 
 namespace mybipedal_deploy::oled_module {
 
-// ============================================================================
-//  Initialize
-// ============================================================================
+// Initialize
 bool OledModule::Initialize(aimrt::CoreRef core) {
   core_ = core;
   subs_.clear();
@@ -53,12 +33,12 @@ bool OledModule::Initialize(aimrt::CoreRef core) {
   try {
     YAML::Node cfg = YAML::LoadFile(file_path.data());
 
-    // ── Hardware config ───────────────────────────────────────────────────
+    // Hardware config
     i2c_device_  = cfg["i2c_device"].as<std::string>("/dev/i2c-7");
     oled_addr_   = static_cast<uint8_t>(cfg["oled_addr"].as<int>(0x3C));
     sleep_timeout_ = std::chrono::seconds(cfg["sleep_timeout_sec"].as<int>(30));
 
-    // ── GPIO pin config ───────────────────────────────────────────────────
+    // GPIO pin config
     if (cfg["gpio"]) {
       auto g = cfg["gpio"];
       gpio_chip_encoder_ = g["chip_encoder"].as<std::string>("gpiochip3");
@@ -69,12 +49,12 @@ bool OledModule::Initialize(aimrt::CoreRef core) {
       gpio_back_         = g["back"].as<unsigned>(20);
     }
 
-    // ── Topic names ───────────────────────────────────────────────────────
+    // Topic names
     sub_joint_state_topic_ = cfg["sub_joint_state_name"].as<std::string>("/joint_states");
     sub_imu_topic_         = cfg["sub_imu_data_name"].as<std::string>("/imu_data");
     sub_joy_topic_         = cfg["sub_joy_name"].as<std::string>("/joy_vel");
 
-    // ── OLED hardware init ────────────────────────────────────────────────
+    // OLED hardware init
     auto i2c = std::make_unique<I2CDevice>(i2c_device_, oled_addr_);
     if (!i2c->open())
       AIMRT_ERROR_THROW("Cannot open I2C device {}", i2c_device_);
@@ -86,11 +66,11 @@ bool OledModule::Initialize(aimrt::CoreRef core) {
     oled_->clear();
     oled_->display();
 
-    // ── Initial shared data ───────────────────────────────────────────────
+    // Initial shared data
     shared_data_.robot_ip   = getLocalIP();
     shared_data_.robot_name = cfg["robot_name"].as<std::string>("MyBipedal");
 
-    // ── Subscribe: joint states ───────────────────────────────────────────
+    // Subscribe: joint states
     subs_.push_back(core_.GetChannelHandle().GetSubscriber(sub_joint_state_topic_));
     bool ret = aimrt::channel::Subscribe<sensor_msgs::msg::JointState>(
         subs_.back(),
@@ -108,7 +88,7 @@ bool OledModule::Initialize(aimrt::CoreRef core) {
         });
     AIMRT_CHECK_ERROR_THROW(ret, "Subscribe {} failed.", sub_joint_state_topic_);
 
-    // ── Subscribe: IMU ────────────────────────────────────────────────────
+    // Subscribe: IMU
     subs_.push_back(core_.GetChannelHandle().GetSubscriber(sub_imu_topic_));
     ret = aimrt::channel::Subscribe<sensor_msgs::msg::Imu>(
         subs_.back(),
@@ -123,7 +103,7 @@ bool OledModule::Initialize(aimrt::CoreRef core) {
         });
     AIMRT_CHECK_ERROR_THROW(ret, "Subscribe {} failed.", sub_imu_topic_);
 
-    // ── Subscribe: Joystick ───────────────────────────────────────────────
+    // Subscribe: Joystick
     // Supports both geometry_msgs/Twist (velocity command) and
     // my_ros2_proto/JoyStickData (raw joystick). Topic name drives choice.
     subs_.push_back(core_.GetChannelHandle().GetSubscriber(sub_joy_topic_));
@@ -139,7 +119,7 @@ bool OledModule::Initialize(aimrt::CoreRef core) {
         });
     AIMRT_CHECK_ERROR_THROW(ret, "Subscribe {} failed.", sub_joy_topic_);
 
-    // ── Executor ──────────────────────────────────────────────────────────
+    // Executor
     executor_ = core_.GetExecutorManager().GetExecutor("oled_pub_thread");
     AIMRT_CHECK_ERROR_THROW(executor_, "Cannot get executor 'oled_pub_thread'.");
 
@@ -152,9 +132,7 @@ bool OledModule::Initialize(aimrt::CoreRef core) {
   return true;
 }
 
-// ============================================================================
-//  Start
-// ============================================================================
+// Start
 bool OledModule::Start() {
   try {
     // UI state: start in sleep
@@ -180,9 +158,7 @@ bool OledModule::Start() {
   return true;
 }
 
-// ============================================================================
-//  Shutdown
-// ============================================================================
+// Shutdown
 void OledModule::Shutdown() {
   run_flag_.store(false);
 
@@ -200,9 +176,7 @@ void OledModule::Shutdown() {
   }
 }
 
-// ============================================================================
-//  MainLoop  –  runs on AimRT executor "oled_pub_thread"
-// ============================================================================
+// MainLoop: runs on AimRT executor "oled_pub_thread"
 bool OledModule::MainLoop() {
   AIMRT_INFO("OledModule::MainLoop started.");
   try {
@@ -246,9 +220,7 @@ bool OledModule::MainLoop() {
   return true;
 }
 
-// ============================================================================
-//  GpioThreadFunc  –  encoder + button polling (std::thread, lowest priority)
-// ============================================================================
+// GpioThreadFunc: encoder + button polling (std::thread, lowest priority)
 void OledModule::GpioThreadFunc() {
   AIMRT_INFO("OledModule::GpioThreadFunc started.");
   try {
@@ -265,7 +237,7 @@ void OledModule::GpioThreadFunc() {
     int lastBack = back.Read();
 
     while (run_flag_) {
-      // ── Encoder rotation (falling edge on CLK) ─────────────────────────
+      // Encoder rotation (falling edge on CLK)
       int currentClk = clk.Read();
       if (currentClk != lastClk && currentClk == 0) {
         int dtState = dt.Read();
@@ -274,7 +246,7 @@ void OledModule::GpioThreadFunc() {
       }
       lastClk = currentClk;
 
-      // ── Encoder push (debounced) ────────────────────────────────────────
+      // Encoder push (debounced)
       int swState = sw.Read();
       if (swState != lastSw) {
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
@@ -285,7 +257,7 @@ void OledModule::GpioThreadFunc() {
         }
       }
 
-      // ── Back button (debounced) ────────────────────────────────────────
+      // Back button (debounced)
       int backState = back.Read();
       if (backState != lastBack) {
         if (backState == 0) {
@@ -305,9 +277,7 @@ void OledModule::GpioThreadFunc() {
   AIMRT_INFO("OledModule::GpioThreadFunc stopped.");
 }
 
-// ============================================================================
-//  StatsThreadFunc  –  SBC stats update ~1 Hz (std::thread, lowest priority)
-// ============================================================================
+// StatsThreadFunc: SBC stats update ~1 Hz (std::thread, lowest priority)
 void OledModule::StatsThreadFunc() {
   AIMRT_INFO("OledModule::StatsThreadFunc started.");
   while (run_flag_.load(std::memory_order_relaxed)) {
@@ -334,13 +304,11 @@ void OledModule::StatsThreadFunc() {
   AIMRT_INFO("OledModule::StatsThreadFunc stopped.");
 }
 
-// ============================================================================
-//  SetThreadLowestPriority  –  nice +19 via setpriority(PRIO_PROCESS)
+// SetThreadLowestPriority: nice +19 via setpriority(PRIO_PROCESS)
 //
-//  We use SCHED_OTHER + nice +19 rather than sched_setscheduler so we don't
+// We use SCHED_OTHER + nice +19 rather than sched_setscheduler so we don't
 //  need CAP_SYS_NICE.  This is sufficient to ensure these threads yield to
 //  any SCHED_FIFO/SCHED_RR real-time task (policy inference, joint control).
-// ============================================================================
 void OledModule::SetThreadLowestPriority(std::thread& t) {
   // pthread_setschedparam with SCHED_OTHER + max nice
   sched_param param{};

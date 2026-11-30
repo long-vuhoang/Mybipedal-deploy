@@ -1,15 +1,6 @@
 #pragma once
 
-// =============================================================================
-//  ui_renderer.h  –  OLED UI state machine + per-screen renderers
-//
-//  Screens:
-//    0 – Joint State   (pos / temp per joint, scrollable)
-//    1 – IMU           (gyro + accel + tilt dot, scrollable)
-//    2 – Joystick      (stick dots + ABXY/LB/RB buttons)
-//    3 – AimRT Log     (scrolling ring-buffer)
-//    4 – SBC Status    (CPU cores, temp, RAM bar)
-// =============================================================================
+// OLED UI state machine and screen renderers.
 
 #include <array>
 #include <chrono>
@@ -21,9 +12,7 @@
 
 namespace mybipedal_deploy::oled_module {
 
-// ---------------------------------------------------------------------------
-//  UIState  –  top-level display states
-// ---------------------------------------------------------------------------
+// UIState: top-level display states
 enum class UIState { SLEEPING, MAIN, MENU, SCREEN };
 
 inline constexpr std::array<const char*, 5> kMenuItems = {
@@ -34,9 +23,7 @@ inline constexpr std::array<const char*, 5> kMenuItems = {
     "5 SBC Status",
 };
 
-// ---------------------------------------------------------------------------
-//  UIContext  –  mutable UI state carried across render ticks
-// ---------------------------------------------------------------------------
+// UIContext: mutable UI state carried across render ticks
 struct UIContext {
   UIState state       = UIState::SLEEPING;
   int     menu_sel    = 0;  ///< cursor in MENU  [0, 4]
@@ -53,9 +40,7 @@ struct UIContext {
   }
 };
 
-// ---------------------------------------------------------------------------
-//  Free functions used by OledModule::MainLoop
-// ---------------------------------------------------------------------------
+// Free functions used by OledModule::MainLoop
 
 /// Update UIContext in response to a single input event.
 void handleEvent(Event ev, UIContext& ctx, OledDriver& oled);

@@ -1,6 +1,6 @@
 #include "control_module/utilities.h"
 
-// 节流器
+// Throttler
 bool Throttler(const time_point<high_resolution_clock> now, time_point<high_resolution_clock> &last, const milliseconds interval) {
   auto elapsed = now - last;
 
@@ -11,7 +11,7 @@ bool Throttler(const time_point<high_resolution_clock> now, time_point<high_reso
   return false;
 }
 
-// 数字低通滤波器
+// Low-pass filter
 template <typename T>
 digital_lp_filter<T>::digital_lp_filter(T w_c, T t_s) {
   Lpf_in_prev[0] = Lpf_in_prev[1] = 0;

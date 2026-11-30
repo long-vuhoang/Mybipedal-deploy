@@ -8,9 +8,7 @@
 
 namespace mybipedal_deploy::oled_module {
 
-// ============================================================================
-//  Internal helpers
-// ============================================================================
+// Internal helpers
 static void drawTitle(OledDriver& d, std::string_view title) {
   d.fillRect(0, 0, 128, 10, true);
   int tx = (128 - d.textWidth(title)) / 2;
@@ -27,9 +25,7 @@ static void drawScrollbar(OledDriver& d, int scroll, int content_h) {
   d.fillRect(126, bar_y, 2, bar_h, true);
 }
 
-// ============================================================================
-//  Screen: MAIN
-// ============================================================================
+// Screen: MAIN
 static void renderMain(OledDriver& d, const DataSnapshot& sd) {
   const std::string line1 = "MyBipedal";
   const std::string line2 = "By LongVu";
@@ -43,9 +39,7 @@ static void renderMain(OledDriver& d, const DataSnapshot& sd) {
   d.drawString(0, 54, "  Rotate enc -> Menu  ", true);
 }
 
-// ============================================================================
-//  Screen: MENU
-// ============================================================================
+// Screen: MENU
 static void renderMenu(OledDriver& d, int sel) {
   drawTitle(d, "-- MENU --");
   for (int i = 0; i < 5; ++i) {
@@ -59,9 +53,7 @@ static void renderMenu(OledDriver& d, int sel) {
   }
 }
 
-// ============================================================================
-//  Screen 0: Joint State
-// ============================================================================
+// Screen 0: Joint State
 static void renderJointState(OledDriver& d, const DataSnapshot& sd, int& scroll) {
   drawTitle(d, "Joint State");
   const auto& J = sd.joints;
@@ -79,9 +71,7 @@ static void renderJointState(OledDriver& d, const DataSnapshot& sd, int& scroll)
   drawScrollbar(d, scroll, content_h);
 }
 
-// ============================================================================
-//  Screen 1: IMU
-// ============================================================================
+// Screen 1: IMU
 static void renderIMU(OledDriver& d, const DataSnapshot& sd, int& scroll) {
   drawTitle(d, "IMU State");
   constexpr int CONTENT_H = 60;
@@ -111,9 +101,7 @@ static void renderIMU(OledDriver& d, const DataSnapshot& sd, int& scroll) {
   drawScrollbar(d, scroll, CONTENT_H);
 }
 
-// ============================================================================
-//  Screen 2: Joystick
-// ============================================================================
+// Screen 2: Joystick
 static void renderJoystick(OledDriver& d, const DataSnapshot& sd) {
   drawTitle(d, "Joystick");
   auto btn     = [&](int bit) { return (sd.joy_buttons >> bit) & 1u; };
@@ -160,9 +148,7 @@ static void renderJoystick(OledDriver& d, const DataSnapshot& sd) {
   d.drawString(66, 56, std::format("R{:+.1f} {:+.1f}", sd.joy_rx, sd.joy_ry), true);
 }
 
-// ============================================================================
-//  Screen 3: AimRT Log
-// ============================================================================
+// Screen 3: AimRT Log
 static void renderLog(OledDriver& d, const DataSnapshot& sd, int& scroll) {
   drawTitle(d, "AimRT Log");
   constexpr int kRowH = 9, kVisRows = 6, kChars = 21;
@@ -184,9 +170,7 @@ static void renderLog(OledDriver& d, const DataSnapshot& sd, int& scroll) {
   }
 }
 
-// ============================================================================
-//  Screen 4: SBC Status
-// ============================================================================
+// Screen 4: SBC Status
 static void renderSBC(OledDriver& d, const DataSnapshot& sd, int& scroll) {
   drawTitle(d, "SBC Status");
   constexpr int CONTENT_H = 58;
@@ -219,9 +203,7 @@ static void renderSBC(OledDriver& d, const DataSnapshot& sd, int& scroll) {
   drawScrollbar(d, scroll, CONTENT_H);
 }
 
-// ============================================================================
-//  Public: renderUI
-// ============================================================================
+// Public: renderUI
 void renderUI(OledDriver& d, UIContext& ctx, const DataSnapshot& snap) {
   d.clear();
   if      (ctx.state == UIState::SLEEPING) { /* blank */ }
@@ -239,9 +221,7 @@ void renderUI(OledDriver& d, UIContext& ctx, const DataSnapshot& snap) {
   d.display();
 }
 
-// ============================================================================
-//  Public: handleEvent  –  UI state machine transitions
-// ============================================================================
+// Public: handleEvent  -  UI state machine transitions
 void handleEvent(Event ev, UIContext& ctx, OledDriver& oled) {
   ctx.touch();
 
@@ -252,14 +232,14 @@ void handleEvent(Event ev, UIContext& ctx, OledDriver& oled) {
   }
 
   switch (ctx.state) {
-    // ── MAIN ──────────────────────────────────────────────────────────────
+    // MAIN
     case UIState::MAIN:
       if (ev == Event::ENC_CW || ev == Event::ENC_CCW || ev == Event::ENC_PUSH)
         ctx.state = UIState::MENU;
       // BTN_BACK: already at top level, nothing to do
       break;
 
-    // ── MENU ──────────────────────────────────────────────────────────────
+    // MENU
     case UIState::MENU:
       if (ev == Event::ENC_CW)
         ctx.menu_sel = (ctx.menu_sel + 1) % 5;
@@ -273,7 +253,7 @@ void handleEvent(Event ev, UIContext& ctx, OledDriver& oled) {
         ctx.state = UIState::MAIN;
       break;
 
-    // ── SCREEN ────────────────────────────────────────────────────────────
+    // SCREEN
     case UIState::SCREEN:
       if (ev == Event::ENC_CW)
         ctx.scroll_offset += 8;  // renderer clamps the max

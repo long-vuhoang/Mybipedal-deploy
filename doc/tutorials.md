@@ -13,9 +13,9 @@ For details, please refer to the [AimRT Configuration Guide](https://docs.aimrt.
 
 - [Inference & Simulation - RL Control Module](rl_control_module/rl_control_module.md)
 
-- [DCU Joint Driver - DCU Driver Module](dcu_driver_module/dcu_driver_module.md)
+- [Joint Driver - Joint Driver Module](Joint_driver_module/joint_driver_module.md)
 
-- [Joystick Control Driver - Joy Stick Module](joy_stick_module/joy_stick_module.md)
+- [Joystick Control Driver - Joy Stick Module](Joy_stick_module/joy_stick_module.md)
 
 ## Communicate with Native ROS2
 

@@ -1,14 +1,6 @@
 #pragma once
 
-// =============================================================================
-//  shared_data.h  –  Thread-safe live data shared between AimRT subscribers
-//                    and the OLED UI render loop.
-//
-//  Design:
-//    - SharedData  : mutex-protected, written by subscriber callbacks
-//    - DataSnapshot: plain-old-data copy produced by SharedData::snapshot()
-//                    for lock-free reading in the render thread
-// =============================================================================
+// Live data shared between subscribers (writers) and the UI (snapshot reader).
 
 #include <cstdint>
 #include <deque>
@@ -18,18 +10,14 @@
 
 namespace mybipedal_deploy::oled_module {
 
-// ---------------------------------------------------------------------------
-//  Per-joint display info
-// ---------------------------------------------------------------------------
+// Per-joint display info
 struct JointInfo {
   std::string name;
   float       pos{0.f};
   float       temp{0.f};
 };
 
-// ---------------------------------------------------------------------------
-//  DataSnapshot  –  plain-old-data, no mutex, safe to read from render thread
-// ---------------------------------------------------------------------------
+// DataSnapshot: plain-old-data, no mutex, safe to read from render thread
 struct DataSnapshot {
   std::string            robot_ip;
   std::string            robot_name;
@@ -54,9 +42,7 @@ struct DataSnapshot {
   uint64_t           ram_avail_kb{0};
 };
 
-// ---------------------------------------------------------------------------
-//  SharedData  –  the single live-data store, written from multiple threads
-// ---------------------------------------------------------------------------
+// SharedData: the single live-data store, written from multiple threads
 struct SharedData {
   mutable std::mutex mtx;
 
@@ -78,7 +64,7 @@ struct SharedData {
   uint64_t           ram_total_kb{0};
   uint64_t           ram_avail_kb{0};
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
+  // Helpers
 
   /// Append a log line (max 64 entries, drops oldest).
   void pushLog(std::string line) {

@@ -1,11 +1,7 @@
 #pragma once
 
-// Flight-recorder kiểu ring buffer để debug bám quỹ đạo (joint_cmd vs joint_states).
-//
-//  - Chỉ 1 writer thread cho mỗi RingTrace (không lock, không cấp phát trên hot path).
-//  - Giữ lại N dòng MỚI NHẤT (ring) -> nếu robot đổ, đoạn cuối vẫn còn.
-//  - Dump ra CSV 1 lần khi kết thúc (Dump() tự "đóng băng" buffer trước khi đọc).
-//  - Header-only, chỉ phụ thuộc thư viện chuẩn -> test độc lập được.
+// Lock-free ring buffer that keeps the last N rows and dumps them to CSV.
+// Single writer thread per RingTrace.
 
 #include <atomic>
 #include <chrono>
@@ -21,7 +17,7 @@ namespace mybipedal_deploy::rl_control_module {
 
 class RingTrace {
  public:
-  // col_names: tên các cột dữ liệu (float). Cột thời gian `t_s` được tự thêm vào đầu.
+  // A `t_s` column is prepended automatically.
   void Init(std::vector<std::string> col_names, size_t capacity_rows) {
     cols_ = std::move(col_names);
     ncols_ = cols_.size();
@@ -37,7 +33,7 @@ class RingTrace {
   bool enabled() const { return enabled_; }
   size_t ncols() const { return ncols_; }
 
-  // Hot path. vals trỏ tới đúng ncols() float. Chỉ gọi từ 1 thread.
+  // vals must hold ncols() floats. Single thread only.
   void Push(int64_t t_ns, const float* vals) {
     if (!enabled_ || frozen_.load(std::memory_order_relaxed)) return;
     const uint64_t h = head_.load(std::memory_order_relaxed);
@@ -47,12 +43,11 @@ class RingTrace {
     head_.store(h + 1, std::memory_order_release);
   }
 
-  // Đóng băng + ghi CSV theo thứ tự thời gian. origin_ns: mốc 0 của cột t_s.
-  // Trả về số dòng đã ghi (0 nếu lỗi/không có dữ liệu).
+  // Freeze and write CSV. Returns number of rows written.
   size_t Dump(const std::string& path, int64_t origin_ns) {
     if (!enabled_) return 0;
     frozen_.store(true, std::memory_order_release);
-    // cho writer đang dở dang kịp push xong dòng cuối (tránh dòng bị xé)
+    // let an in-flight Push() finish
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
 
     const uint64_t n = head_.load(std::memory_order_acquire);

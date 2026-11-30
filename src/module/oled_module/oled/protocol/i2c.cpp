@@ -11,7 +11,6 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
-// ---------------------------------------------------------------------------
 I2CDevice::I2CDevice(std::string device, uint8_t addr)
     : device_(std::move(device)), addr_(addr) {}
 
@@ -33,7 +32,6 @@ I2CDevice& I2CDevice::operator=(I2CDevice&& o) noexcept {
   return *this;
 }
 
-// ---------------------------------------------------------------------------
 bool I2CDevice::open() {
   fd_ = ::open(device_.c_str(), O_RDWR);
   if (fd_ < 0) {

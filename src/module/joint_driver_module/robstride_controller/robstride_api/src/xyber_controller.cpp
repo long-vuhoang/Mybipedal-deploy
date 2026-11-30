@@ -12,19 +12,14 @@
 
 namespace xyber {
 
-// ── Singleton state ───────────────────────────────────────────────────────────
+// Singleton state
 
 XyberController* XyberController::instance_ = nullptr;
 
-/*
- * Module-level storage (hidden from public API, same pattern as original).
- * device_map_   : name → owned CanDevice*
- * actr_dev_map_ : actuator name → non-owning CanDevice*
- */
 static std::unordered_map<std::string, CanDevice*> device_map_;
 static std::unordered_map<std::string, CanDevice*> actr_dev_map_;
 
-// ── Construction / destruction ────────────────────────────────────────────────
+// Construction / destruction
 
 XyberController::XyberController() {
   LOG_INFO("XyberController Ver %d.%d.%d (SocketCAN) – compiled %s %s.",
@@ -49,7 +44,7 @@ std::string XyberController::GetVersion() {
          std::to_string(PATCH_VERSION);
 }
 
-// ── Configuration ─────────────────────────────────────────────────────────────
+// Configuration
 
 bool XyberController::CreateDevice(
     const std::string& name,
@@ -98,7 +93,7 @@ bool XyberController::SetRealtime(int rt_priority, int bind_cpu) {
   return true;
 }
 
-// ── Life-cycle ────────────────────────────────────────────────────────────────
+// Life-cycle
 
 bool XyberController::Start(uint64_t cycle_ns) {
   if (is_running_) {
@@ -132,7 +127,7 @@ void XyberController::Stop() {
   LOG_INFO("XyberController stopped.");
 }
 
-// ── Enable / Disable ──────────────────────────────────────────────────────────
+// Enable / Disable
 
 bool XyberController::EnableAllActuator() {
   for (auto& [name, dev] : device_map_) {
@@ -158,7 +153,7 @@ bool XyberController::DisableActuator(const std::string& name) {
   return (it != actr_dev_map_.end()) && it->second->DisableActuator(name);
 }
 
-// ── Getters ───────────────────────────────────────────────────────────────────
+// Getters
 
 float XyberController::GetTempure(const std::string& name) {
   auto it = actr_dev_map_.find(name);
@@ -191,13 +186,13 @@ float XyberController::GetPosition(const std::string& name) {
   return (it != actr_dev_map_.end()) ? it->second->GetPosition(name) : 0.0f;
 }
 
-// ── Setters ───────────────────────────────────────────────────────────────────
+// Setters
 void XyberController::SetHomingPosition(const std::string& name) {
   auto it = actr_dev_map_.find(name);
   if (it != actr_dev_map_.end()) it->second->SetHomingPosition(name);
 }
 
-// ── MIT ───────────────────────────────────────────────────────────────────────
+// MIT
 
 void XyberController::SetMitParam(const std::string& name, MitParam param) {
   auto it = actr_dev_map_.find(name);

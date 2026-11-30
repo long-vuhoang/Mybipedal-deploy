@@ -1,36 +1,25 @@
 #pragma once
 
-// =============================================================================
-//  gpio_input.h  –  Lightweight libgpiod v1 input-pin RAII wrapper
-//
-//  Used by gpioThread() to read rotary encoder and push-buttons without
-//  requiring elevated privileges (uses the chardev ABI).
-//
-//  Targets: Radxa 5B+ (RK3588), libgpiod v1.x  (gpiod_chip / gpiod_line API)
-// =============================================================================
+// libgpiod v1 input pin wrapper.
 
 #include <stdexcept>
 #include <gpiod.h>
 
 namespace mybipedal_deploy::oled_module {
 
-// ---------------------------------------------------------------------------
-//  Hardware pin descriptor  (chip path + line offset)
-// ---------------------------------------------------------------------------
+// Hardware pin descriptor  (chip path + line offset)
 struct GpioPin {
   const char*  chip;    ///< e.g. "/dev/gpiochip3"
   unsigned int line;    ///< line offset within the chip
 };
 
-// ---------------------------------------------------------------------------
-//  InputPin  –  RAII wrapper; opens chip + line in INPUT/pull-up mode.
+// InputPin: RAII wrapper; opens chip + line in INPUT/pull-up mode.
 //
-//  Read()  returns 1 (high / not pressed) or 0 (low / pressed) following
+// Read()  returns 1 (high / not pressed) or 0 (low / pressed) following
 //  the active-low convention of the hardware.
 //
-//  Throws std::runtime_error on construction failure so the caller can
+// Throws std::runtime_error on construction failure so the caller can
 //  catch it once and mark the GPIO thread as degraded.
-// ---------------------------------------------------------------------------
 class InputPin {
  public:
   explicit InputPin(const GpioPin& pin) {

@@ -18,7 +18,6 @@ using namespace std::chrono_literals;
 
 namespace mybipedal_deploy::oled_module {
 
-// ---------------------------------------------------------------------------
 std::string getLocalIP() {
   ifaddrs* ifa = nullptr;
   if (::getifaddrs(&ifa) < 0) return "?.?.?.?";
@@ -36,7 +35,6 @@ std::string getLocalIP() {
   return result;
 }
 
-// ---------------------------------------------------------------------------
 std::vector<float> readCpuUsage() {
   // Read /proc/stat twice, 200 ms apart, then compute per-core usage.
   auto readStats = []() -> std::vector<std::array<uint64_t, 2>> {
@@ -67,7 +65,6 @@ std::vector<float> readCpuUsage() {
   return pct;
 }
 
-// ---------------------------------------------------------------------------
 float readCpuTemp() {
   for (int z = 0; z < 6; ++z) {
     std::ifstream f(std::format("/sys/class/thermal/thermal_zone{}/temp", z));
@@ -79,7 +76,6 @@ float readCpuTemp() {
   return 0.f;
 }
 
-// ---------------------------------------------------------------------------
 void readRamInfo(uint64_t& total_kb, uint64_t& avail_kb) {
   std::ifstream f("/proc/meminfo");
   std::string key, unit;

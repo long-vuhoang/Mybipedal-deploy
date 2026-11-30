@@ -6,7 +6,7 @@ sub_imu_data_name: /imu/data
 sub_joint_state_name: /joint_states
 pub_joint_cmd_name: /joint_cmd
 
-# ── ROBOT STATES ────────────────────────────────────────────────────────────────
+# ROBOT STATES
 robot_states:
 
   idle:
@@ -29,7 +29,7 @@ robot_states:
     pre_states: [stand]
     controllers: [pd_zero, pd_stand, rl_walk]
 
-# ── JOINT LIST ──────────────────────────────────────────────────────────────────
+# JOINT LIST
 joint_list:
   - left_hip_pitch_joint
   - left_hip_roll_joint
@@ -42,7 +42,7 @@ joint_list:
   - right_knee_joint
   - right_ankle_pitch_joint
 
-# ── JOINT OFFSET ────────────────────────────────────────────────────────────────
+# JOINT OFFSET
 joint_offset:
   left_hip_pitch_joint: 0.0
   left_hip_roll_joint: 0.0
@@ -54,7 +54,7 @@ joint_offset:
   right_hip_yaw_joint: 0.0
   right_knee_joint: 0.0
   right_ankle_pitch_joint: 0.0
-# ── CONTROLLERS ─────────────────────────────────────────────────────────────────
+# CONTROLLERS
 controllers:
   pd_idle:
     joint_list: [left_hip_pitch_joint, left_hip_roll_joint, left_hip_yaw_joint, left_knee_joint, left_ankle_pitch_joint, right_hip_pitch_joint, right_hip_roll_joint, right_hip_yaw_joint, right_knee_joint, right_ankle_pitch_joint]
@@ -63,7 +63,7 @@ controllers:
     stiffness:   [0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0]
     damping:     [0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0]
 
-  # ── pd_zero ──────────────────────────────────────────────────────────────────
+  # pd_zero
   pd_zero:
     joint_list: [left_hip_pitch_joint, left_hip_roll_joint, left_hip_yaw_joint, left_knee_joint, left_ankle_pitch_joint, right_hip_pitch_joint, right_hip_roll_joint, right_hip_yaw_joint, right_knee_joint, right_ankle_pitch_joint]
     tau_limit:   [17.0, 17.0,  6.0, 14.0, 14.0, 17.0, 17.0,  6.0, 14.0, 14.0]
@@ -71,7 +71,7 @@ controllers:
     stiffness:   [80.0, 80.0, 30.0, 80.0, 50.0, 80.0, 80.0, 30.0, 80.0, 50.0]
     damping:     [ 2.3,  2.3,  1.5,  2.3,  1.8,  2.3,  2.3,  1.5,  2.3,  1.8]
 
-  # ── pd_stand ─────────────────────────────────────────────────────────────────
+  # pd_stand
   # Default stand joints position
   pd_stand:
     joint_list: [left_hip_pitch_joint, left_hip_roll_joint, left_hip_yaw_joint, left_knee_joint, left_ankle_pitch_joint, right_hip_pitch_joint, right_hip_roll_joint, right_hip_yaw_joint, right_knee_joint, right_ankle_pitch_joint]
@@ -80,7 +80,7 @@ controllers:
     stiffness:   [ 80.0, 80.0, 30.0,  80.0,  50.0,  80.0, 80.0, 30.0,  80.0,  50.0]
     damping:     [  2.3,  2.3,  1.5,   2.3,   1.8,   2.3,  2.3,  1.5,   2.3,   1.8]
   
-  # ── rl_walk ──────────────────────────────────────────────────────────────────
+  # rl_walk
   rl_walk:
     joint_list: [left_hip_pitch_joint, left_hip_roll_joint, left_hip_yaw_joint, left_knee_joint, left_ankle_pitch_joint, right_hip_pitch_joint, right_hip_roll_joint, right_hip_yaw_joint, right_knee_joint, right_ankle_pitch_joint]
     tau_limit:   [ 17.0, 17.0,  6.0,  14.0,  14.0,  17.0, 17.0,  6.0,  14.0,  14.0]

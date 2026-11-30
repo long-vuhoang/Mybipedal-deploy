@@ -21,7 +21,7 @@ bool ControlModule::Initialize(aimrt::CoreRef core) {
       freq_ = cfg_node["control_frequecy"].as<int32_t>();
       use_sim_handles_ = cfg_node["use_sim_handles"].as<bool>();
 
-      // 解析状态机
+      // parse state machine
       last_trigger_time_ = high_resolution_clock::now();
       state_machine_.Init(cfg_node["robot_states"]);
       for (auto iter = cfg_node["robot_states"].begin(); iter != cfg_node["robot_states"].end(); iter++) {
@@ -50,7 +50,7 @@ bool ControlModule::Initialize(aimrt::CoreRef core) {
       //   printf("name: %s\n", name.c_str());
       // }
 
-      // 解析控制器
+      // parse controllers
       for (auto iter = cfg_node["controllers"].begin(); iter != cfg_node["controllers"].end(); iter++) {
         std::string controller_name = iter->first.as<std::string>();
         // printf("controller: %s\n", controller_name.c_str());
@@ -66,7 +66,7 @@ bool ControlModule::Initialize(aimrt::CoreRef core) {
         ctrl_names_.push_back(controller_name);
       }
 
-      // 设置 joint_xxx_index_map_ 的尺度
+      // resize joint_xxx_index_map_
       for (const auto& joint : cfg_node["joint_list"]) {
         joint_state_index_map_[joint.as<std::string>()] = -1;
       }
@@ -83,7 +83,7 @@ bool ControlModule::Initialize(aimrt::CoreRef core) {
       // }
       // printf("\n");
 
-      // 控制器订阅
+      // controller subscriptions
       subs_.push_back(core_.GetChannelHandle().GetSubscriber(cfg_node["sub_joy_vel_name"].as<std::string>()));
       bool ret = aimrt::channel::Subscribe<geometry_msgs::msg::Twist>(subs_.back(), 
         [this](const std::shared_ptr<const geometry_msgs::msg::Twist>& msg) {
@@ -161,14 +161,14 @@ bool ControlModule::Initialize(aimrt::CoreRef core) {
       subs_.push_back(core_.GetChannelHandle().GetSubscriber(cfg_node["sub_joint_state_name"].as<std::string>()));
       ret &= aimrt::channel::Subscribe<sensor_msgs::msg::JointState>(subs_.back(), 
         [this](const std::shared_ptr<const sensor_msgs::msg::JointState>& msg) {
-          // 仅初始化一次 joint_state_index_map_
+          // init joint_state_index_map_ once
           if (joint_state_index_map_.begin()->second == -1) {
             for (size_t i = 0; i < msg->name.size(); i++) {
               joint_state_index_map_[msg->name[i]] = i;
             }
           }
 
-          // debug trace: ghi state thô (chưa trừ offset) theo thứ tự joint_list
+          // debug trace: raw state (before offset)
           if (state_trace_.enabled()) {
             const size_t n = joint_names_.size();
             if (state_idx_.empty()) {
@@ -189,7 +189,7 @@ bool ControlModule::Initialize(aimrt::CoreRef core) {
             state_trace_.Push(SteadyNowNs(), state_row_.data());
           }
 
-          // 新设置的 offset
+          // apply offset
           sensor_msgs::msg::JointState temp_msg = *msg;
           for (const auto& joint : joint_offset_map_) {
             temp_msg.position[joint_state_index_map_.at(joint.first)] -= joint.second;
@@ -201,7 +201,7 @@ bool ControlModule::Initialize(aimrt::CoreRef core) {
         });
       AIMRT_CHECK_ERROR_THROW(ret, "Subscribe failed.");
 
-      // 控制器发布
+      // controller publishers
       joint_cmd_pub_ = core_.GetChannelHandle().GetPublisher(cfg_node["pub_joint_cmd_name"].as<std::string>());
       executor_ = core_.GetExecutorManager().GetExecutor("rl_control_pub_thread");
       AIMRT_CHECK_ERROR_THROW(executor_, "Can not get executor 'rl_control_pub_thread'.");
@@ -230,8 +230,7 @@ bool ControlModule::Start() {
 
 void ControlModule::Shutdown() {
   run_flag_.store(false);
-  // Ghi log ngay tại đây, không chờ MainLoop thoát (module khác có thể làm process chết trước đó).
-  // RingTrace::Dump() tự đóng băng buffer nên an toàn dù MainLoop còn chạy thêm ~1 ms.
+  // Dump here; the process may die before MainLoop exits.
   DumpTrace();
 }
 
@@ -257,7 +256,7 @@ bool ControlModule::MainLoop() {
       for (const auto& name : controller_names) {
         controller_map_[name]->Update();
         my_ros2_proto::msg::JointCommand tmp_cmd = controller_map_[name]->GetJointCmdData();
-        // 将 tmp_cmd 中的数据复制到 cmd_msg 中
+        // copy tmp_cmd to cmd_msg
         for (size_t ii = 0; ii < tmp_cmd.name.size(); ii++) {
           int index = joint_cmd_index_map_[tmp_cmd.name[ii].c_str()];
           cmd_msg.name[index] = tmp_cmd.name[ii];
@@ -274,7 +273,7 @@ bool ControlModule::MainLoop() {
         cmd_row_[n + 0] = last_cmd_[0].load(std::memory_order_relaxed);
         cmd_row_[n + 1] = last_cmd_[1].load(std::memory_order_relaxed);
         cmd_row_[n + 2] = last_cmd_[2].load(std::memory_order_relaxed);
-        float cid = -1.0f;  // controller cuối cùng trong danh sách = controller quyết định cmd
+        float cid = -1.0f;  // last controller decides cmd
         if (!controller_names.empty()) {
           for (size_t k = 0; k < ctrl_names_.size(); ++k) {
             if (ctrl_names_[k] == controller_names.back()) { cid = static_cast<float>(k); break; }
@@ -297,7 +296,7 @@ bool ControlModule::MainLoop() {
 
 void ControlModule::InitTrace() {
   const char* dir = std::getenv("MYBIPEDAL_LOG_DIR");
-  if (!dir || !*dir) return;  // mặc định: tắt, không tốn gì
+  if (!dir || !*dir) return;  // disabled by default
   double secs = 300.0;
   if (const char* v = std::getenv("MYBIPEDAL_LOG_SECONDS")) {
     try { secs = std::stod(v); } catch (...) {}
@@ -312,7 +311,7 @@ void ControlModule::InitTrace() {
   for (const auto& j : joint_names_) state_cols.push_back("eff_" + j);
   for (const char* c : {"vx", "vy", "wz", "ctrl_id"}) cmd_cols.emplace_back(c);
 
-  // ring giữ `secs` giây gần nhất; state có thể nhanh hơn control loop nên dư gấp đôi
+  // keep last `secs` seconds, 2x margin for state rate
   cmd_trace_.Init(cmd_cols, static_cast<size_t>(secs * freq_));
   state_trace_.Init(state_cols, static_cast<size_t>(secs * freq_ * 2));
   imu_trace_.Init({"qw", "qx", "qy", "qz", "gx", "gy", "gz", "ax", "ay", "az"}, static_cast<size_t>(secs * freq_ * 2));
@@ -325,7 +324,7 @@ void ControlModule::InitTrace() {
 
 void ControlModule::DumpTrace() {
   if (!cmd_trace_.enabled() && !state_trace_.enabled()) return;
-  if (trace_dumped_.test_and_set()) return;  // chỉ dump 1 lần
+  if (trace_dumped_.test_and_set()) return;  // dump once
   try {
     std::filesystem::create_directories(trace_dir_);
   } catch (const std::exception& e) {

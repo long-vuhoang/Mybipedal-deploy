@@ -1,11 +1,6 @@
 #pragma once
 
-// =============================================================================
-//  sbc_stats.h  –  Lightweight system-stats helpers for Radxa / Linux SBCs
-//
-//  All functions read from /proc or /sys; no external dependencies.
-//  Designed to be called periodically from a low-priority background thread.
-// =============================================================================
+// System stats from /proc and /sys.
 
 #include <cstdint>
 #include <string>

@@ -11,17 +11,8 @@
 
 namespace dm_imu {
 
-// ═══════════════════════════════════════════════════════════════════
-//  ImuDriver — EKF-only, AimRT pub/sub + RL thread optimized.
-//
-//  PUSH (AimRT):
-//    imu.setObsCallback([&pub](const ImuObservation& o){ pub.Publish(o); }, 5);
-//    imu.open();  // reader_thread SCHED_FIFO prio=80, cpu=3
-//
-//  PULL (RL hot path):
-//    ImuObservation obs;
-//    imu.getObs(obs);   // seqlock ~12ns, never blocks
-// ═══════════════════════════════════════════════════════════════════
+// DM-IMU-L1 serial driver.
+// Push: setObsCallback() then open(). Pull: getObs() (seqlock, non-blocking).
 
 class ImuDriver {
 public:
@@ -31,14 +22,10 @@ public:
                        int                baud = 921600);
     ~ImuDriver();
 
-    // ── Lifecycle ─────────────────────────────────────────────────
+    // Lifecycle
 
-    /**
-     * @param configure_imu  true: bật 4 channels, 1kHz
-     * @param rt_name        pthread name cho reader_thread (empty = skip)
-     * @param rt_priority    SCHED_FIFO priority; -1 = skip; khuyến nghị 80
-     * @param bind_cpu       CPU affinity; -1 = skip; dùng isolated core
-     */
+    // configure_imu: enable all channels at 1 kHz
+    // rt_name / rt_priority / bind_cpu: reader thread settings, empty or -1 to skip
     bool open(bool configure_imu,
               const std::string& rt_name,
               int                rt_priority,
@@ -46,20 +33,14 @@ public:
     void close();
     bool isOpen() const;
 
-    // ── Callback (đăng ký TRƯỚC open) ────────────────────────────
-
-    /**
-     * @param cb       Gọi từ reader_thread_ mỗi khi đủ 1 tick (accel+gyro+quat).
-     *                 AimRT: cb = [&pub](const ImuObservation& o){ pub.Publish(o); }
-     * @param every_n  Decimation: 1=1000Hz, 5=200Hz, 10=100Hz
-     */
+    // Must be set before open(). Called from reader thread every `every_n` ticks.
     void setObsCallback(ObsCallback cb, uint32_t every_n = 1);
-    // ── PULL: seqlock ~12ns, never blocks writer ──────────────────
+
 
     bool           getObs(ImuObservation& out) const noexcept;
     ImuObservation getObs()                    const noexcept;
 
-    // ── Fast scalar shortcuts ─────────────────────────────────────
+    // Shortcuts
     float pitchRad()  const noexcept;
     float rollRad()   const noexcept;
     float yawRad()    const noexcept;
@@ -67,7 +48,7 @@ public:
     float rollRate()  const noexcept;
     float yawRate()   const noexcept;
     
-    // ── Stats ─────────────────────────────────────────────────────
+    // Stats
     struct Stats {
         uint64_t ticks_total    {0};
         uint64_t ticks_published{0};
@@ -76,7 +57,7 @@ public:
     };
     Stats getStats() const noexcept;
 
-    // ── IMU configuration ─────────────────────────────────────────
+    // IMU configuration
     void configureForLocomotion(int hz = 1000, uint8_t temp_c = 0);
     void enterSettingMode();   void exitSettingMode();
     void turnOnAccel();        void turnOffAccel();
@@ -106,13 +87,13 @@ private:
 
     static uint64_t monotonicNs() noexcept;
 
-    // ── Seqlock (cache line 1) ────────────────────────────────────
+    // Seqlock (cache line 1)
     alignas(64) mutable std::atomic<uint32_t> obs_ver_{0};
 
-    // ── Published observation (cache line 2 = 64B) ───────────────
+    // Published observation (cache line 2 = 64B)
     ImuObservation obs_{};
 
-    // ── Pending — reader_thread_ only (cache line 3) ──────────────
+    // Pending tick, reader thread only (cache line 3)
     alignas(64) struct {
         float acc_x, acc_y, acc_z;
         float gyr_x, gyr_y, gyr_z;
@@ -125,7 +106,7 @@ private:
     uint32_t tick_counter_{0};
     uint32_t seq_counter_ {0};
 
-    // ── Stats (cache line 4) ──────────────────────────────────────
+    // Stats (cache line 4)
     alignas(64) mutable std::atomic<uint64_t> stat_ticks_total_{0};
     std::atomic<uint64_t> stat_ticks_pub_{0};
     std::atomic<uint64_t> stat_crc_err_  {0};

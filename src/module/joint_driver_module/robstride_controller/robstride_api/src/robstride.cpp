@@ -1,8 +1,4 @@
-/*
- * @brief RobstrideMotor implementation.
- *
- * See robstride_motor.h for full protocol documentation.
- */
+// RobstrideMotor implementation. See robstride.h.
 
 #include "internal/robstride.h"
 
@@ -12,16 +8,13 @@
 
 namespace xyber {
 
-// ── Constructor ──────────────────────────────────────────────────────────────
+// Constructor
 
 RobstrideMotor::RobstrideMotor(ActuatorType   type,
                                const std::string& name,
                                uint8_t            can_id)
     : type_(type), name_(name), can_id_(can_id) {
-  /*
-   * Initialise MIT parameters from compile-time defaults in common_type.h.
-   * The user can override with SetMitParam() before starting the control loop.
-   */
+  // default MIT params, override with SetMitParam()
   if (type_ == ActuatorType::Robstride_00) {
     mit_param_ = MitParam ROBSTRIDE_00_MIT_MODE_DEFAULT_PARAM;
   } else if (type_ == ActuatorType::Robstride_02) {
@@ -31,30 +24,23 @@ RobstrideMotor::RobstrideMotor(ActuatorType   type,
   }
 }
 
-// ── Buffer registration ──────────────────────────────────────────────────────
+// Buffer registration
 
 void RobstrideMotor::SetDataFiled(uint8_t* send_base, uint8_t* recv_base) {
   const size_t offset = sizeof(CanFrame) * static_cast<size_t>(can_id_ - 1);
   send_slot_ = reinterpret_cast<CanFrame*>(send_base + offset);
   recv_slot_ = reinterpret_cast<CanFrame*>(recv_base + offset);
 
-  /* Zero-init both slots so TransmitAll() skips this motor until the first
-   * periodic command is written (can_id == 0 → skip in TransmitAll). */
+  // zero slots so TransmitAll() skips until first command
   std::memset(send_slot_, 0, sizeof(CanFrame));
   std::memset(recv_slot_, 0, sizeof(CanFrame));
 }
 
-// ── Motor limits per type ────────────────────────────────────────────────────
+// Motor limits per type
 
 const RobstrideMotor::Limits& RobstrideMotor::GetLimits() const {
-  /*
-   * Dải giải mã/mã hóa MIT theo từng model. QUAN TRỌNG: sai dải vận tốc làm vel_* phản hồi bị nhân/chia sai thang.
-   * Đã kiểm chứng trên robot thật bằng cách so vel_* với d(pos)/dt (tools/plot_joint_tracking.py):
-   *   RS00: trước đây 44 -> đọc lớn hơn thực ×1.32  => dải thật ±33 rad/s
-   *   RS05: trước đây 33 -> đọc nhỏ hơn thực ×0.66  => dải thật ±50 rad/s
-   *   RS02: ±44 rad/s (đúng, slope = 1.00)
-   * Torque: RS00 ±14 Nm, RS02 ±17 Nm, RS05 ±6 Nm (dải torque của RS05 chưa được đo lại, xem datasheet).
-   */
+  // MIT encode ranges per model. Velocity ranges verified on hardware
+  // against d(pos)/dt. RS05 torque range not re-measured.
   static const Limits kLimits00 = {
       .position = 4.0f * static_cast<float>(M_PI),
       .velocity = 33.0f,
@@ -79,13 +65,9 @@ const RobstrideMotor::Limits& RobstrideMotor::GetLimits() const {
   return (type_ == ActuatorType::Robstride_00) ? kLimits00 : (type_ == ActuatorType::Robstride_02) ? kLimits02 : kLimits05;
 }
 
-// ── Quantisation helpers ─────────────────────────────────────────────────────
+// Quantisation helpers
 
 uint16_t RobstrideMotor::FloatToUint16(float x, float x_min, float x_max) {
-  /*
-   * Identical to motor_cfg.cpp float_to_uint(x, x_min, x_max, bits=16).
-   * Maps [x_min, x_max] → [0, 65535].
-   */
   if (x < x_min) x = x_min;
   if (x > x_max) x = x_max;
   return static_cast<uint16_t>(((x - x_min) / (x_max - x_min)) * 65535.0f);
@@ -95,20 +77,13 @@ float RobstrideMotor::Uint16ToFloat(uint16_t x, float x_min, float x_max) {
   return x_min + (static_cast<float>(x) / 65535.0f) * (x_max - x_min);
 }
 
-// ── Low-level frame writers ──────────────────────────────────────────────────
+// Low-level frame writers
 
 void RobstrideMotor::WriteFrame(uint8_t        comm_type,
                                 uint16_t       extra,
                                 const uint8_t* data) {
   if (!send_slot_) return;
 
-  /*
-   * Robstride EFF TX CAN ID:
-   *   bits [31:24] = comm_type
-   *   bits [23:8]  = extra  (torque u16 for MIT; master_id=0xFF for others)
-   *   bits [7:0]   = can_id_ (motor node id)
-   *   CAN_EFF_FLAG  set always
-   */
   send_slot_->can_id = (static_cast<uint32_t>(comm_type) << 24) |
                        (static_cast<uint32_t>(extra)      <<  8) |
                         static_cast<uint32_t>(can_id_)           |
@@ -144,21 +119,14 @@ void RobstrideMotor::WriteSetParamInt(uint16_t index, uint8_t value) {
              d);
 }
 
-// ── One-shot command writers ─────────────────────────────────────────────────
+// One-shot command writers
 
 void RobstrideMotor::RequestState(ActuatorState state) {
   if (state == ActuatorState::STATE_ENABLE) {
-    /*
-     * COMM_ENABLE frame: payload all zeros.
-     * motor_cfg.cpp: enable_motor() → frame.data = memset(0, 8).
-     */
     WriteFrame(COMM_ENABLE,
                static_cast<uint16_t>(MASTER_ID));
   } else {
-    /*
-     * COMM_STOP frame: data[0] = clear_error (0 = don't clear).
-     * motor_cfg.cpp: Disenable_Motor(clear_error=0).
-     */
+    // data[0] = 0: do not clear error
     uint8_t d[8] = {};
     WriteFrame(COMM_STOP,
                static_cast<uint16_t>(MASTER_ID),
@@ -167,10 +135,6 @@ void RobstrideMotor::RequestState(ActuatorState state) {
 }
 
 void RobstrideMotor::ClearError() {
-  /*
-   * Same as Disenable_Motor(clear_error=1) in motor_cfg.cpp.
-   * data[0] = 1 signals firmware to reset the fault register.
-   */
   uint8_t d[8] = {};
   d[0] = 1;
   WriteFrame(COMM_STOP,
@@ -179,10 +143,7 @@ void RobstrideMotor::ClearError() {
 }
 
 void RobstrideMotor::SetHomingPosition() {
-  /*
-   * COMM_SET_ZERO: Set current mechanical position as the zero reference.
-   * motor_cfg.cpp: Set_ZeroPos() → frame.data[0]=1, rest 0.
-   */
+  // set current position as zero
   uint8_t d[8] = {};
   d[0] = 1;
   WriteFrame(COMM_SET_ZERO,
@@ -191,33 +152,12 @@ void RobstrideMotor::SetHomingPosition() {
 }
 
 void RobstrideMotor::SaveConfig() {
-  /*
-   * The Robstride protocol (as used in the reference sample) does not expose
-   * an explicit flash-save command.  Configuration is automatically persisted
-   * by the motor firmware.  This is a no-op: we zero the send slot so
-   * CanBus::SendOnce() transmits nothing meaningful.
-   */
+  // No flash-save command, config persists on the motor.
   if (send_slot_) std::memset(send_slot_, 0, sizeof(CanFrame));
 }
 
 void RobstrideMotor::SetMode(ActuatorMode mode) {
-  /*
-   * Write PARAM_RUN_MODE via COMM_SET_PARAM.
-   *
-   * IMPORTANT: The reference firmware requires the motor to be stopped before
-   * changing the run mode.  Callers should:
-   *   1. DisableActuator(name)
-   *   2. SetMode(name, mode)
-   *   3. EnableActuator(name)
-   *
-   * ActuatorMode  → Robstride run_mode byte
-   * ──────────────────────────────────────
-   * MODE_MIT      → RUN_MIT     (0)
-   * MODE_POSITION → RUN_POS_PP  (1)
-   * MODE_VELOCITY → RUN_VEL     (2)
-   * MODE_CURRENT  → RUN_CURRENT (3)
-   * MODE_ZERO     → RUN_SET_ZERO(4)
-   */
+  // Motor must be disabled before changing mode.
   static constexpr uint8_t kModeMap[] = {
       RUN_MIT,       // MODE_MIT      = 0
       RUN_POS_PP,    // MODE_POSITION = 1
@@ -235,7 +175,7 @@ void RobstrideMotor::SetMode(ActuatorMode mode) {
   current_mode_ = mode;
 }
 
-// ── Periodic command writers ─────────────────────────────────────────────────
+// Periodic command writers
 
 void RobstrideMotor::SetMitParam(MitParam param) {
   mit_param_ = param;
@@ -243,17 +183,7 @@ void RobstrideMotor::SetMitParam(MitParam param) {
 
 void RobstrideMotor::SetMitCmd(float pos, float vel,
                                float effort, float kp, float kd) {
-  /*
-   * MIT frame layout (motor_cfg.cpp send_motion_command):
-   *
-   *   CAN ID bits[23:8] = torque u16  (range ± torque_max)
-   *   data[0:1]         = position u16 (range ± pos_max)
-   *   data[2:3]         = velocity u16 (range ± vel_max)
-   *   data[4:5]         = kp       u16 (range [0, kp_max])
-   *   data[6:7]         = kd       u16 (range [0, kd_max])
-   *
-   * All values quantised to 16 bits (FloatToUint16).
-   */
+  // torque in CAN ID [23:8], data = pos, vel, kp, kd (u16)
   const Limits& lim = GetLimits();
 
   const uint16_t toq_u16 = FloatToUint16(effort, -lim.torque,   lim.torque);
@@ -276,30 +206,18 @@ void RobstrideMotor::SetMitCmd(float pos, float vel,
 }
 
 void RobstrideMotor::SetVelocity(float vel) {
-  /*
-   * Velocity mode: write PARAM_SPD_REF (0x700A) via COMM_SET_PARAM.
-   * motor_cfg.cpp send_velocity_mode_command → Set_RobStrite_Motor_parameter(0x700A, vel).
-   */
   WriteSetParamFloat(PARAM_SPD_REF, vel);
 }
 
 void RobstrideMotor::SetPosition(float pos) {
-  /*
-   * Position mode (PP/CSP): write PARAM_LOC_REF (0x7016).
-   * motor_cfg.cpp RobStrite_Motor_PosPP_control → Set_RobStrite_Motor_parameter(0x7016, angle).
-   */
   WriteSetParamFloat(PARAM_LOC_REF, pos);
 }
 
 void RobstrideMotor::SetEffort(float cur) {
-  /*
-   * Current mode: write PARAM_IQ_REF (0x7006).
-   * motor_cfg.cpp RobStrite_Motor_Current_control → Set_RobStrite_Motor_parameter(0x7006, iq).
-   */
   WriteSetParamFloat(PARAM_IQ_REF, cur);
 }
 
-// ── Feedback decoder ─────────────────────────────────────────────────────────
+// Feedback decoder
 
 void RobstrideMotor::ParseFeedback() const {
   if (!recv_slot_) return;
@@ -314,17 +232,7 @@ void RobstrideMotor::ParseFeedback() const {
 
   if (comm != COMM_FEEDBACK) return;   /* only decode type-2 feedback */
 
-  /*
-   * Extra data field (bits[23:8]) encodes motor status:
-   *   bits[15:14] status_mode   (0=reset, 1=calib, 2=running=enabled)
-   *   bit[13]     uncalibrated
-   *   bit[12]     hall encoder fault
-   *   bit[11]     magnetic encoder fault
-   *   bit[10]     over-temperature
-   *   bit[9]      over-current
-   *   bit[8]      under-voltage
-   *   bits[7:0]   device_id (mirrors motor's own CAN id)
-   */
+  // status: [15:14] mode, [13:8] fault flags
   const uint16_t extra       = static_cast<uint16_t>((id_val >> 8) & 0xFFFF);
   const uint8_t  status_mode = static_cast<uint8_t>((extra >> 14) & 0x03);
   error_flags_ = static_cast<uint8_t>((extra >> 8) & 0x3F); /* bits[13:8] */
@@ -333,10 +241,6 @@ void RobstrideMotor::ParseFeedback() const {
                      ? ActuatorState::STATE_ENABLE
                      : ActuatorState::STATE_DISABLE;
 
-  /*
-   * Data payload: big-endian uint16 pairs.
-   * motor_cfg.cpp receive_status_frame() Communication_Type_MotorRequest block.
-   */
   const uint8_t* d = recv_slot_->data;
   const uint16_t pos_u16  = static_cast<uint16_t>((d[0] << 8) | d[1]);
   const uint16_t vel_u16  = static_cast<uint16_t>((d[2] << 8) | d[3]);
@@ -350,7 +254,7 @@ void RobstrideMotor::ParseFeedback() const {
   temperature_ = static_cast<float>(temp_u16) * 0.1f;
 }
 
-// ── State readers ────────────────────────────────────────────────────────────
+// State readers
 
 ActuatorState RobstrideMotor::GetPowerState() const {
   ParseFeedback();

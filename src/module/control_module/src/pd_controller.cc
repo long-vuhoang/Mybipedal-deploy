@@ -8,7 +8,7 @@ PDController::PDController(const bool use_sim_handles)
     : ControllerBase(use_sim_handles) {}
 
 void PDController::Init(const YAML::Node &cfg_node) {
-  // 初始化 joint_names_
+  // init joint_names_
   joint_names_.clear();
   joint_names_ = cfg_node["joint_list"].as<std::vector<std::string>>();
   // printf("joint_names_: ");
@@ -22,7 +22,7 @@ void PDController::Init(const YAML::Node &cfg_node) {
   joint_state_data_.effort.resize(joint_names_.size(), 0.0);
   start_joint_angles_.resize(joint_names_.size(), 0.0);
 
-  // 初始化 joint_conf_
+  // init joint_conf_
   joint_conf_.init_state = Eigen::Map<vector_t>(cfg_node["init_state"].as<std::vector<double>>().data(), cfg_node["init_state"].as<std::vector<double>>().size());
   joint_conf_.stiffness = Eigen::Map<vector_t>(cfg_node["stiffness"].as<std::vector<double>>().data(), cfg_node["stiffness"].as<std::vector<double>>().size());
   joint_conf_.damping = Eigen::Map<vector_t>(cfg_node["damping"].as<std::vector<double>>().data(), cfg_node["damping"].as<std::vector<double>>().size());
@@ -30,7 +30,7 @@ void PDController::Init(const YAML::Node &cfg_node) {
   // std::cout << "stiffness: " << joint_conf_.stiffness.transpose() << std::endl;
   // std::cout << "damping: " << joint_conf_.damping.transpose() << std::endl;
 
-  // 其他 PD 参数
+  // other PD params
   if (cfg_node["is_keep_controller"]) {
     is_keep_controller_ = cfg_node["is_keep_controller"].as<bool>();
   }

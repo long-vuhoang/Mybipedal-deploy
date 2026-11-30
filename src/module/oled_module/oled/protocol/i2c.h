@@ -6,14 +6,7 @@
 #include <string>
 #include <vector>
 
-// ---------------------------------------------------------------------------
-//  I2CDevice  –  thin RAII wrapper around a Linux I²C-dev file descriptor
-//
-//  Usage:
-//    auto dev = std::make_unique<I2CDevice>("/dev/i2c-7", 0x3C);
-//    if (!dev->open()) { /* handle error */ }
-//    dev->write({0x00, 0xAF});   // send command byte + data
-// ---------------------------------------------------------------------------
+// RAII wrapper for a Linux i2c-dev file descriptor.
 class I2CDevice {
  public:
   I2CDevice(std::string device, uint8_t addr);

@@ -1,11 +1,6 @@
 #pragma once
 
-// =============================================================================
-//  event_queue.h  –  Thread-safe event queue for UI input events
-//
-//  Produced by: gpioThread  (encoder rotations + button presses)
-//  Consumed by: OledModule::MainLoop  (UI state machine)
-// =============================================================================
+// Thread-safe UI event queue (GPIO thread -> MainLoop).
 
 #include <chrono>
 #include <condition_variable>
@@ -15,9 +10,7 @@
 
 namespace mybipedal_deploy::oled_module {
 
-// ---------------------------------------------------------------------------
-//  UI input events
-// ---------------------------------------------------------------------------
+// UI input events
 enum class Event {
   ENC_CW,    ///< Encoder rotated clockwise     (scroll down / next item)
   ENC_CCW,   ///< Encoder rotated counter-CW    (scroll up  / prev item)
@@ -25,9 +18,7 @@ enum class Event {
   BTN_BACK,  ///< Dedicated back button pressed  (cancel / return)
 };
 
-// ---------------------------------------------------------------------------
-//  EventQueue  –  MPSC (gpio thread → UI loop)
-// ---------------------------------------------------------------------------
+// EventQueue: MPSC (gpio thread → UI loop)
 class EventQueue {
  public:
   void push(Event e) {

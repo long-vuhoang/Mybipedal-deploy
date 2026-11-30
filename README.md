@@ -4,8 +4,9 @@ English | [TIẾNG VIỆT](README.vi_VN.md)
 
 ## Introduction
 
-Mybipedal is a modular bipedal robot with 10 dof each legs developed and opensource by me. It is built upon AgiBot's open-source framework AimRT as middleware and using reinforcement learning for locomotion control.
-This project is about the accompanying software for MyBipedal, including multiple functional modules such as model inference, platform driver, and software simulation.
+Mybipedal is an open-source modular bipedal robot with 10 DoF (5 per leg), using reinforcement learning for locomotion control.
+The software is based on AgiBot's open-source [X1](https://github.com/AgibotTech/agibot_x1_infer) stack and uses [AimRT](https://aimrt.org/) as middleware. I researched, tested and rewrote the hardware layer to run on my own robot built from off-the-shelf consumer parts: DM-IMU-L1 IMU, Robstride actuators, USB2CAN adapters and an OLED status display.
+This repository contains the robot software: model inference, hardware drivers and simulation.
 
 For detailed tutorials on `AimRT` framework, please visit the [AimRT official website](https://aimrt.org/).
 
@@ -136,7 +137,7 @@ sudo LD_LIBRARY_PATH=/opt/ros/humble/lib ./run.sh
 
 ### Joystick Control
 
-For specific control instructions, please refer to the [Joystick Control Module](doc/joy_stick_module/joy_stick_module.md).
+For specific control instructions, please refer to the [Joystick Control Module](doc/Joy_stick_module/joy_stick_module.md).
 
 ## License Agreement
 

@@ -5,46 +5,35 @@
 
 namespace dm_imu {
 
-// ═══════════════════════════════════════════════════════════════════
-//  ImuObservation — 64 bytes, aligned to one cache line.
-//
-//  EKF quaternion luôn có (RID_QUAT từ IMU firmware).
-//  Không có Euler fallback, không có quat_from_imu flag.
-//
-//  RL policy input layout (10 floats liên tiếp từ offset 0):
-//    [qw qx qy qz | gyr_x gyr_y gyr_z | acc_x acc_y acc_z]
-//  → memcpy 40 bytes thẳng vào tensor input
-// ═══════════════════════════════════════════════════════════════════
+// ImuObservation: 64 bytes, one cache line.
+// First 10 floats: [qw qx qy qz | gyr_xyz | acc_xyz]
 
 struct alignas(64) ImuObservation {
-    // ── Orientation — EKF quaternion ZYX ──────────── offset  0 (16B)
+    // EKF quaternion
     float qw{1.f};
     float qx{0.f};
     float qy{0.f};
     float qz{0.f};
 
-    // ── Angular velocity (rad/s) ──────────────────── offset 16 (12B)
+    // Angular velocity (rad/s)
     float gyr_x{0.f};   // roll-rate  (body X)
     float gyr_y{0.f};   // pitch-rate (body Y)
     float gyr_z{0.f};   // yaw-rate   (body Z)
 
-    // ── Linear acceleration (m/s²) ────────────────── offset 28 (12B)
+    // Linear acceleration (m/s^2)
     float acc_x{0.f};
     float acc_y{0.f};
     float acc_z{0.f};
 
-    // ── Timing ────────────────────────────────────── offset 40  (8B)
     uint64_t timestamp_ns{0};   // CLOCK_MONOTONIC_RAW
 
-    // ── Sequence ──────────────────────────────────── offset 48  (4B)
-    uint32_t seq{0};   // monotonic; RL: seq != prev+1 → dropped tick
+    uint32_t seq{0};   // seq != prev+1 means dropped tick
 
-    // ── Status ────────────────────────────────────── offset 52  (1B)
     uint8_t valid{0};
 
-    uint8_t _pad[11]{};   // → total 64 bytes ✓
+    uint8_t _pad[11]{};   // pad to 64 bytes
 
-    // ── Inline geometry (zero-cost, no stored Euler) ───────────────
+    // Euler angles from quaternion
     float pitch_rad() const noexcept {
         float s = 2.f * (qw*qy - qz*qx);
         if (s >=  1.f) return  1.5707963f;
@@ -66,9 +55,7 @@ struct alignas(64) ImuObservation {
 static_assert(sizeof(ImuObservation)  == 64);
 static_assert(alignof(ImuObservation) == 64);
 
-// ═══════════════════════════════════════════════════════════════════
-//  Protocol constants
-// ═══════════════════════════════════════════════════════════════════
+// Protocol constants
 
 inline constexpr uint8_t  FRAME_HDR0     = 0x55;
 inline constexpr uint8_t  FRAME_HDR1     = 0xAA;

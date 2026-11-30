@@ -28,7 +28,7 @@ int MaybeGlfwInit() {
   static const int is_initialized = []() {
     auto success = Glfw().glfwInit();
     if (success == GLFW_TRUE) {
-      // 在程序退出时调用 glfwTerminate 来清理 GLFW 资源
+      // call glfwTerminate on exit
       std::atexit(Glfw().glfwTerminate);
     }
     return success;

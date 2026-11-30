@@ -41,7 +41,7 @@ class ImuModule : public aimrt::ModuleBase {
   int bind_cpu_ = -1;
   int rt_priority_ = -1;
   std::shared_ptr<dm_imu::ImuDriver> imu_;
-  ImuFrameFix frame_fix_;  // chuyển khung cảm biến -> FLU/ENU (tắt mặc định, xem imu_frame.h)
+  ImuFrameFix frame_fix_;  // sensor frame -> FLU/ENU, see imu_frame.h
   aimrt::CoreRef core_;
   aimrt::channel::PublisherRef pub_imu_;
 };

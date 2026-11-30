@@ -37,7 +37,7 @@ install(
   ARCHIVE DESTINATION lib
   RUNTIME DESTINATION bin COMPONENT ${CUR_TARGET_NAME})
 
-# 安装头文件
+# Install headers
 install(
   DIRECTORY include/
   DESTINATION include/${CUR_TARGET_NAME}

@@ -167,7 +167,7 @@ void SocketCAN::open(std::string interface) {
             }
             while (::write(sockfd_, &tx_frame, sizeof(can_frame)) < 0 && count < MAX_RETRY_COUNT) {
                 count += 1;
-                std::this_thread::sleep_for(std::chrono::microseconds(1000));  // 避免忙等待
+                std::this_thread::sleep_for(std::chrono::microseconds(1000));  // avoid busy wait
             }
             if (count >= MAX_RETRY_COUNT) {
                 //logger_->error("Failed to transmit CAN frame");

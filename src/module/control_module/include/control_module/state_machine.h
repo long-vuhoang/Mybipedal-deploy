@@ -34,7 +34,7 @@ class StateMachine {
       trigger_state_map_[iter->second["trigger_topic"].as<std::string>()].push_back(state);
     }
 
-    // 初始化状态，将 yaml 中第一个状态作为初始状态
+    // first state in yaml is the initial state
     current_state_name_ = node.begin()->first.as<std::string>();
     controllers_ = trigger_state_map_[node.begin()->second["trigger_topic"].as<std::string>()][0].controllers_;
   }

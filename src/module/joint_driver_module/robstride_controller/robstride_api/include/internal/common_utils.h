@@ -27,7 +27,7 @@ namespace xyber_utils {
 #define LOG_DEBUG(s, ...) printf("\033[32m[DEBUG] " s "\033[0m\n", ##__VA_ARGS__)
 
 /**
- * @description: float转Bytes
+ * @description: float to bytes
  * @param {float} _f
  * @param {uint8_t} *_bytes
  * @return void
@@ -35,14 +35,14 @@ namespace xyber_utils {
 void FloatToBytes(const float _f, uint8_t *_bytes);
 
 /**
- * @description: Bytes转float
+ * @description: bytes to float
  * @param {uint8_t} *_bytes
  * @return {float}
  */
 float BytesToFloat(const uint8_t *_bytes);
 
 /**
- * @description: uint16转bytes
+ * @description: uint16 to bytes
  * @param {uint16_t} _f
  * @param {uint8_t} *_bytes
  * @return void
@@ -50,7 +50,7 @@ float BytesToFloat(const uint8_t *_bytes);
 void Uint16ToBytes(const uint16_t _f, uint8_t *_bytes);
 
 /**
- * @description: bytes转uint16
+ * @description: bytes to uint16
  * @param {uint8_t} *_bytes
  * @return {uint16_t}
  */

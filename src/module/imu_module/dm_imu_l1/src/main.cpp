@@ -1,17 +1,5 @@
-// /**
-//  * @file main.cpp  — demo + benchmark getObs() latency
-//  *
-//  * Usage:
-//  *   sudo ./dm_imu_demo [port] [baud] [--no-config] [--bench]
-//  *
-//  *   --bench  : đo latency getObs() và jitter timestamp IMU
-//  *
-//  * Benchmark methodology:
-//  *   - getObs() latency: thời gian copy 64 bytes qua seqlock (không có contention)
-//  *   - wait_for_tick latency: thời gian từ khi gọi đến khi nhận tick mới
-//  *     (bao gồm USB OS jitter + select() wakeup)
-//  *   - IMU tick interval: khoảng cách giữa 2 consecutive seq (từ timestamp_ns)
-//  */
+// IMU demo and getObs() latency benchmark.
+// Usage: sudo ./dm_imu_demo [port] [baud] [--no-config] [--bench]
 // #include "dm_imu/imu_driver.h"
 
 // #include <iostream>
@@ -37,8 +25,8 @@
 //     return static_cast<uint64_t>(t.tv_sec)*1'000'000'000ULL + t.tv_nsec;
 // }
 
-// // ── Wait for a new tick (poll until seq changes) ───────────────────
-// // Trả về số ns chờ đợi (USB latency + OS jitter)
+// // Wait for a new tick (poll until seq changes)
+// // Returns wait time in ns
 // static uint64_t waitForNewObs(dm_imu::ImuDriver& imu,
 //                                dm_imu::ImuObservation& out) noexcept
 // {
@@ -84,7 +72,7 @@
 //     constexpr int N = 2000;
 //     std::cout << "Benchmarking " << N << " samples...\n\n";
 
-//     // ── Test A: getObs() copy latency (seqlock, no writer contention) ─
+//     // Test A: getObs() copy latency
 //     std::vector<double> getobs_ns;
 //     getobs_ns.reserve(N);
 //     for (int i = 0; i < N; ++i) {
@@ -93,12 +81,10 @@
 //         imu.getObs(obs);
 //         uint64_t t1 = nowNs();
 //         getobs_ns.push_back(static_cast<double>(t1 - t0));
-//         // Không sleep — đo pure copy latency không có contention
 //         (void)obs;
 //     }
 
-//     // ── Test B: wait-for-new-tick latency ────────────────────────────
-//     // Đây là latency thực tế RL thread phải chờ: USB + OS + select()
+//     // Test B: wait-for-new-tick latency
 //     std::vector<double> wait_ns, interval_ns;
 //     wait_ns.reserve(1000);
 //     interval_ns.reserve(1000);
@@ -115,16 +101,14 @@
 //         prev_ts = obs.timestamp_ns;
 //     }
 
-//     // ── Test C: seqlock under writer contention ───────────────────────
-//     // Đo getObs() trong khi writer đang liên tục update (worst case)
+//     // Test C: seqlock under writer contention
 //     std::atomic<bool> bench_stop{false};
 //     volatile uint64_t sink = 0;   // prevent dead-code elimination
 
-//     // Giả lập writer bằng cách trigger nhiều getObs() đồng thời
 //     std::vector<double> contended_ns;
 //     contended_ns.reserve(N);
 
-//     // Spawn 2 reader threads để tạo contention trên seqlock
+//     // 2 reader threads to create contention
 //     std::thread r1([&](){
 //         dm_imu::ImuObservation o{};
 //         while (!bench_stop.load(std::memory_order_relaxed)) {
@@ -148,7 +132,7 @@
 //     bench_stop.store(true);
 //     r1.join(); r2.join();
 
-//     // ── Print results ─────────────────────────────────────────────────
+//     // Print results
 //     std::cout << "A. getObs() copy (no contention):\n";
 //     printStats(getobs_ns, "latency");
 
@@ -168,7 +152,7 @@
 // static void printObs(const dm_imu::ImuObservation& obs, uint64_t n)
 // {
 //     std::cout << std::fixed << std::setprecision(4);
-//     std::cout << "─── #" << n << " (seq=" << obs.seq << ") ───────────────────\n";
+//     std::cout << "  #" << n << " (seq=" << obs.seq << ")  \n";
 //     std::cout << "  Quat    │ w=" << std::setw(8) << obs.qw
 //               << " x=" << std::setw(8) << obs.qx
 //               << " y=" << std::setw(8) << obs.qy

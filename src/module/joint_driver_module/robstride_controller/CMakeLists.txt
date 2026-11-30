@@ -13,14 +13,14 @@ set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Tìm các thư viện hệ thống cần thiết
+# Dependencies
 find_package(Threads REQUIRED)
 find_package(Boost REQUIRED)
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC -Wl,--disable-new-dtags")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -Wl,--disable-new-dtags")
 
-# Gọi các thư mục con chứa cấu hình build
+# Subdirectories
 add_subdirectory(robstride_api)
 #add_subdirectory(example)
 

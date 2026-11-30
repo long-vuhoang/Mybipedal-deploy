@@ -18,9 +18,7 @@
 
 namespace dm_imu {
 
-// ─────────────────────────────────────────────────────────────────
-//  SetRealTimeThread — set SCHED_FIFO + CPU affinity
-// ─────────────────────────────────────────────────────────────────
+// SCHED_FIFO + CPU affinity
 
 static bool SetRealTimeThread(pthread_t pid, const std::string& name,
                                int rt_priority, int bind_cpu)
@@ -60,7 +58,6 @@ static bool SetRealTimeThread(pthread_t pid, const std::string& name,
     return ret;
 }
 
-// ─────────────────────────────────────────────────────────────────
 
 static inline float f32le(const uint8_t* p) noexcept {
     float v; __builtin_memcpy(&v, p, 4); return v;
@@ -90,9 +87,7 @@ static speed_t baudToTermios(int baud) noexcept {
     }
 }
 
-// ═══════════════════════════════════════════════════════════════════
-//  Constructor / Destructor
-// ═══════════════════════════════════════════════════════════════════
+// Constructor / Destructor
 
 ImuDriver::ImuDriver(const std::string& port, int baud)
     : port_(port), baud_(baud)
@@ -102,9 +97,7 @@ ImuDriver::ImuDriver(const std::string& port, int baud)
 
 ImuDriver::~ImuDriver() { close(); }
 
-// ═══════════════════════════════════════════════════════════════════
-//  Lifecycle
-// ═══════════════════════════════════════════════════════════════════
+// Lifecycle
 
 bool ImuDriver::open(bool configure_imu,
                      const std::string& rt_name,
@@ -141,9 +134,7 @@ void ImuDriver::setObsCallback(ObsCallback cb, uint32_t every_n)
     cb_every_n_ = (every_n < 1) ? 1 : every_n;
 }
 
-// ═══════════════════════════════════════════════════════════════════
-//  Seqlock
-// ═══════════════════════════════════════════════════════════════════
+// Seqlock
 
 static inline void cpu_pause() noexcept {
 #if defined(__x86_64__) || defined(__i386__)
@@ -172,13 +163,10 @@ void ImuDriver::commitTick() noexcept
     next.seq   = ++seq_counter_;
     next.valid = 1;
 
-    // Seqlock write — minimal fences:
-    //   odd(relaxed)  : start write, no ordering needed (readers skip odd)
-    //   obs_ = next   : single-writer thread, in-order execution guaranteed
-    //   even(release) : publish — ensures obs_ visible before version becomes even
-    obs_ver_.fetch_add(1, std::memory_order_relaxed);   // → odd
+    // Seqlock write: odd = writing, even (release) = published.
+    obs_ver_.fetch_add(1, std::memory_order_relaxed);   // odd
     obs_ = next;
-    obs_ver_.fetch_add(1, std::memory_order_release);   // → even
+    obs_ver_.fetch_add(1, std::memory_order_release);   // even
 
     ++tick_counter_;
     stat_ticks_total_.fetch_add(1, std::memory_order_relaxed);
@@ -193,21 +181,7 @@ void ImuDriver::commitTick() noexcept
 
 bool ImuDriver::getObs(ImuObservation& out) const noexcept
 {
-    // Seqlock read — 2 sync ops (minimal correct for ARM64 + x86):
-    //
-    //   v0 = load(acquire)  ARM64: ldar
-    //     → acquire semantic: memcpy cannot be speculated before v0 load ✓
-    //     → first fence(acquire) in old code was REDUNDANT
-    //
-    //   memcpy(64B)         ARM64: 4× ldp (plain)
-    //
-    //   fence(acquire)      ARM64: dmb ishld
-    //     → prevents v1 load from being hoisted above memcpy ✓
-    //
-    //   v1 = load(relaxed)  ARM64: ldr  (cheaper than ldar — fence above handles ordering)
-    //     → second load(acquire) in old code was REDUNDANT given preceding fence
-    //
-    // x86: both ldar and fence compile to nothing (TSO), so this is already free on x86.
+    // Seqlock read: load(acquire), copy, fence(acquire), load(relaxed).
     uint32_t v0, v1 = 0;
     do {
         v0 = obs_ver_.load(std::memory_order_acquire);
@@ -240,9 +214,7 @@ ImuDriver::Stats ImuDriver::getStats() const noexcept {
              stat_dropped_    .load(std::memory_order_relaxed) };
 }
 
-// ═══════════════════════════════════════════════════════════════════
-//  Serial
-// ═══════════════════════════════════════════════════════════════════
+// Serial
 
 bool ImuDriver::openSerial()
 {
@@ -282,9 +254,7 @@ void ImuDriver::sendCmd(const uint8_t* cmd, size_t len, int n, int ms) {
     }
 }
 
-// ═══════════════════════════════════════════════════════════════════
-//  Reader thread
-// ═══════════════════════════════════════════════════════════════════
+// Reader thread
 
 void ImuDriver::readerLoop()
 {
@@ -299,7 +269,7 @@ void ImuDriver::readerLoop()
         FD_SET(fd_, &rfds);
         struct timeval tv;
         tv.tv_sec  = 0;
-        tv.tv_usec = 2000;   // 2ms — wake ngay khi USB có data
+        tv.tv_usec = 2000;   // 2 ms timeout
         if (::select(fd_ + 1, &rfds, nullptr, nullptr, &tv) <= 0) continue;
 
         ssize_t n = ::read(fd_, tmp, CHUNK);
@@ -310,9 +280,7 @@ void ImuDriver::readerLoop()
     }
 }
 
-// ═══════════════════════════════════════════════════════════════════
-//  Frame parser — EKF-only: only commit on RID_QUAT
-// ═══════════════════════════════════════════════════════════════════
+// Frame parser
 
 uint16_t ImuDriver::frameLen(uint8_t rid) noexcept {
     return (rid == RID_QUAT) ? FRAME_LEN_QUAT : FRAME_LEN_STD;
@@ -376,8 +344,7 @@ bool ImuDriver::parseFrame(const uint8_t* frame, uint16_t flen) noexcept
             break;
 
         case RID_GYRO:
-            // DM-IMU-L1 xuất gyro đã là rad/s (đã xác nhận bằng analyze_imu_csv.py: M≈57.3).
-            // KHÔNG nhân kDeg2Rad — trước đây làm ang_vel trong obs nhỏ đi 57 lần.
+            // Gyro output is already rad/s, do not apply kDeg2Rad.
             pending_.gyr_x = f1;
             pending_.gyr_y = f2;
             pending_.gyr_z = f3;
@@ -385,7 +352,7 @@ bool ImuDriver::parseFrame(const uint8_t* frame, uint16_t flen) noexcept
             break;
 
         case RID_EULER:
-            // EKF always present — Euler frame accepted for sync but not used
+            // Euler frame is ignored
             break;
 
         case RID_QUAT: {
@@ -399,7 +366,7 @@ bool ImuDriver::parseFrame(const uint8_t* frame, uint16_t flen) noexcept
                 pending_.qw = 1.f; pending_.qx = pending_.qy = pending_.qz = 0.f;
             }
             pending_.has_quat = true;
-            // RID_QUAT is last frame of each tick — commit immediately
+            // RID_QUAT is the last frame of a tick
             if (__builtin_expect(pending_.has_accel && pending_.has_gyro, 1))
                 commitTick();
             break;
@@ -412,9 +379,7 @@ bool ImuDriver::parseFrame(const uint8_t* frame, uint16_t flen) noexcept
     return true;
 }
 
-// ═══════════════════════════════════════════════════════════════════
-//  IMU Commands
-// ═══════════════════════════════════════════════════════════════════
+// IMU Commands
 
 void ImuDriver::enterSettingMode()  { uint8_t c[]={0xAA,0x06,0x01,0x0D}; sendCmd(c,4,5,15); }
 void ImuDriver::exitSettingMode()   { uint8_t c[]={0xAA,0x06,0x00,0x0D}; sendCmd(c,4,5,15); }

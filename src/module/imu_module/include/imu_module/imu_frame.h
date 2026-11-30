@@ -1,17 +1,12 @@
 #pragma once
 
-// Chuyển dữ liệu IMU từ khung của cảm biến sang khung mà policy (và sim MuJoCo) giả định:
-//   thân  : FLU  (x phía trước, y sang trái, z hướng lên)
-//   thế giới: ENU (z hướng lên)  -> trọng lực chiếu vào thân = R^T * (0,0,-1)
-//
-// Cấu hình (imu.yaml), mặc định TẮT (không có khối imu_frame = không đổi gì):
+// Convert IMU data from sensor frame to policy frame (body FLU, world ENU).
+// Disabled unless imu.yaml has an imu_frame block:
 //   imu_frame:
-//     body_signs: [1, -1, -1]   # base = diag(s) * imu ; phải là phép quay thật (det = +1)
-//     world_z_down: true        # khung thế giới của IMU có z hướng xuống (NED)
-//     quat_inverse: false       # quaternion của IMU là thế giới->thân (ngược)
-//
-// Công thức:  q_out = qW ⊗ q_in ⊗ qB ,  vector_out = diag(s) * vector_in
-//   qB : quay thật tương ứng diag(s);  qW : NED->ENU (quay 180° quanh (1,1,0)/√2) nếu world_z_down.
+//     body_signs: [1, -1, -1]   # base = diag(s) * imu, det must be +1
+//     world_z_down: true        # IMU world frame is NED
+//     quat_inverse: false       # IMU quaternion is world->body
+// q_out = qW * q_in * qB, v_out = diag(s) * v_in
 
 #include <array>
 #include <cmath>
@@ -45,9 +40,9 @@ struct ImuFrameFix {
     const double det = s[0] * s[1] * s[2];
     if (det < 0) throw std::invalid_argument("imu_frame.body_signs must be a proper rotation (product = +1)");
     if (s[0] > 0 && s[1] > 0) qB = {1, 0, 0, 0};        // (+,+,+)
-    else if (s[0] > 0 && s[1] < 0) qB = {0, 1, 0, 0};   // (+,-,-)  quay 180° quanh x
-    else if (s[0] < 0 && s[1] > 0) qB = {0, 0, 1, 0};   // (-,+,-)  quay 180° quanh y
-    else qB = {0, 0, 0, 1};                              // (-,-,+)  quay 180° quanh z
+    else if (s[0] > 0 && s[1] < 0) qB = {0, 1, 0, 0};   // (+,-,-)  180 deg about x
+    else if (s[0] < 0 && s[1] > 0) qB = {0, 0, 1, 0};   // (-,+,-)  180 deg about y
+    else qB = {0, 0, 0, 1};                              // (-,-,+)  180 deg about z
     world_z_down = z_down;
     quat_inverse = inverse;
     const double r = std::sqrt(0.5);

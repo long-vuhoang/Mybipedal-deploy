@@ -33,8 +33,7 @@ void RLController::Init(const YAML::Node& cfg_node) {
   walk_step_conf_.decimation    = cfg_node["walk_step_conf"]["decimation"].as<int32_t>();
   walk_step_conf_.sw_mode       = cfg_node["walk_step_conf"]["sw_mode"].as<bool>();
   walk_step_conf_.cmd_threshold = cfg_node["walk_step_conf"]["cmd_threshold"].as<double>();
-  // loop_dt: dt của vòng điều khiển tổng (vd 1/control_frequecy). Dùng để
-  // tích phân pha bước chân: gait_indices += freq * (loop_dt * decimation).
+  // loop_dt: control loop period, used to integrate gait phase.
   loop_dt_                      = cfg_node["walk_step_conf"]["loop_dt"].as<double>();
 
   obs_scales_.lin_vel           = cfg_node["obs_scales"]["lin_vel"].as<double>();
@@ -86,7 +85,7 @@ void RLController::Init(const YAML::Node& cfg_node) {
   propri_.joint_pos.resize(policy_onnx_conf_.actions_size);
   propri_.joint_vel.resize(policy_onnx_conf_.actions_size);
 
-  // ---- debug trace: đúng vector đưa vào policy, để so real vs sim ----
+  // debug trace: policy inputs
   if (const char* dir = std::getenv("MYBIPEDAL_LOG_DIR"); dir && *dir) {
     double secs = 300.0;
     if (const char* v = std::getenv("MYBIPEDAL_LOG_SECONDS")) {
@@ -310,7 +309,7 @@ void RLController::ComputeObservation() {
     is_first_frame_ = false;
   }
 
-  // ---- dịch history (FIFO) và chèn frame mới vào cuối — dùng làm input cho ENCODER ----
+  // shift history and append new frame (encoder input)
   propri_history_buffer_.head(propri_history_buffer_.size() - policy_onnx_conf_.observations_size) =
       propri_history_buffer_.tail(propri_history_buffer_.size() - policy_onnx_conf_.observations_size);
   propri_history_buffer_.tail(policy_onnx_conf_.observations_size) = single_obs_.cast<float>();
@@ -319,7 +318,7 @@ void RLController::ComputeObservation() {
     encoder_input_[ii] = static_cast<float>(propri_history_buffer_[ii]);
   }
 
-  // clip obs của frame hiện tại (input cho policy), không clip encoder_input_
+  // clip current obs only, not encoder_input_
   scalar_t obs_min = -policy_onnx_conf_.observations_clip;
   scalar_t obs_max = policy_onnx_conf_.observations_clip;
   single_obs_ = single_obs_.cwiseMax(obs_min).cwiseMin(obs_max);

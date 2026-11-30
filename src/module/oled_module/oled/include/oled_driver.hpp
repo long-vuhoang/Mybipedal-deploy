@@ -9,14 +9,7 @@
 
 #include "i2c.h"
 
-// ---------------------------------------------------------------------------
-//  OledDriver  –  SSD1306 128×64 framebuffer driver
-//
-//  All drawing calls operate on an in-memory framebuffer.
-//  Call display() to flush to the physical display.
-//
-//  Coordinate system: x ∈ [0, 127], y ∈ [0, 63], (0,0) = top-left.
-// ---------------------------------------------------------------------------
+// SSD1306 128x64 framebuffer driver. Draw, then call display() to flush.
 class OledDriver {
  public:
   static constexpr int WIDTH  = 128;
@@ -31,23 +24,23 @@ class OledDriver {
   OledDriver(const OledDriver&)            = delete;
   OledDriver& operator=(const OledDriver&) = delete;
 
-  // ── Lifecycle ─────────────────────────────────────────────────────────────
+  // Lifecycle
   bool init();
 
-  // ── Display control ───────────────────────────────────────────────────────
+  // Display control
   void setSleep(bool sleep);
   void setInvert(bool invert);
   void setContrast(uint8_t contrast);
 
-  // ── Framebuffer ──────────────────────────────────────────────────────────
+  // Framebuffer
   void clear(bool on = false);   ///< fill all pixels on or off
   void display();                ///< flush framebuffer to OLED
 
-  // ── Pixel ─────────────────────────────────────────────────────────────────
+  // Pixel
   void setPixel(int x, int y, bool on);
   [[nodiscard]] bool getPixel(int x, int y) const;
 
-  // ── Primitives ────────────────────────────────────────────────────────────
+  // Primitives
   void drawHLine(int x, int y, int w, bool on = true);
   void drawVLine(int x, int y, int h, bool on = true);
   void drawLine (int x0, int y0, int x1, int y1, bool on = true);
@@ -56,12 +49,12 @@ class OledDriver {
   void drawCircle(int cx, int cy, int r, bool on = true);
   void fillCircle(int cx, int cy, int r, bool on = true);
 
-  // ── Text ─────────────────────────────────────────────────────────────────
+  // Text
   void drawChar  (int x, int y, char c, bool on = true, uint8_t scale = 1);
   void drawString(int x, int y, std::string_view str, bool on = true, uint8_t scale = 1);
   [[nodiscard]] int textWidth(std::string_view str, uint8_t scale = 1) const;
 
-  // ── Widgets ──────────────────────────────────────────────────────────────
+  // Widgets
   /// Horizontal progress bar [0–100 %] inside a border.
   void drawBar(int x, int y, int w, int h, int pct, bool on = true);
 

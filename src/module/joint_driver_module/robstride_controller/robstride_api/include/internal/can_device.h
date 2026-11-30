@@ -1,37 +1,5 @@
-/*
- * @brief CanDevice – one physical hardware unit with up to 4 CAN buses.
- *
- * Replaces the Dcu + EthercatManager pair.
- *
- * Responsibilities
- * ────────────────
- *  • Creates and owns MAX_CAN_BUSES CanBus instances (one per interface).
- *  • Provides a single realtime control-loop thread that calls
- *    CanBus::TransmitAll() on every bus each cycle.
- *  • Maintains a fast actuator-name → owning-CanBus map for O(1) dispatch.
- *  • Exposes the same actuator API as the original Dcu class.
- *
- * Hardware topology
- * ─────────────────
- *   1 CanDevice  =  4 CAN buses  =  up to 12 actuators total
- *   1 CanBus     =  max 3 actuators  (CAN ids 1, 2, 3)
- *
- * Thread model
- * ────────────
- *  SocketCAN already runs one RX thread and one TX thread per interface,
- *  both at SCHED_FIFO priority 80.  CanDevice adds one control-loop thread
- *  (configurable RT priority) that fires TransmitAll() at the chosen cycle rate.
- *
- *  ┌────────────────────────────────────────────────────┐
- *  │ CanDevice control-loop thread (rt, configurable)   │
- *  │   every cycle_ns → for each bus → TransmitAll()   │
- *  └────────────────────────────────────────────────────┘
- *  ┌─────────────────────────────────────────────────────────────┐
- *  │ SocketCAN per-bus threads (rt priority 80, per interface)   │
- *  │   can_rx → OnCanFrame() → recv_buf_                         │
- *  │   can_tx ← queue fed by TransmitAll()                       │
- *  └─────────────────────────────────────────────────────────────┘
- */
+// One hardware unit with up to 4 CAN buses (max 3 actuators per bus).
+// Runs one control-loop thread that calls TransmitAll() on every bus.
 
 #pragma once
 
@@ -51,12 +19,7 @@ inline constexpr uint8_t MAX_CAN_BUSES = 4;
 
 class CanDevice {
  public:
-  /**
-   * @param name        Unique device name used in log messages.
-   * @param interfaces  Exactly MAX_CAN_BUSES CAN interface names
-   *                    (e.g. {"can0","can1","can2","can3"}).
-   *                    Pass empty strings for unused buses.
-   */
+  // interfaces: MAX_CAN_BUSES names, "" for unused buses.
   explicit CanDevice(std::string name,
                      std::array<std::string, MAX_CAN_BUSES> interfaces);
   ~CanDevice();
@@ -67,31 +30,19 @@ class CanDevice {
   const std::string& GetName() const { return name_; }
   bool IsRunning() const { return is_running_.load(); }
 
-  /* ── Actuator registration (call BEFORE Start()) ──────────────────────── */
+  /* Actuator registration (call BEFORE Start()) */
 
-  /**
-   * @brief Attach an actuator to one CAN bus of this device.
-   * @param bus_idx  Bus index 0 … MAX_CAN_BUSES-1
-   * @param type     ActuatorType (RS00, RS02, RS05)
-   * @param name     Globally unique actuator name
-   * @param can_id   CAN id on the bus: 1, 2, or 3
-   * @return true on success
-   */
+  // bus_idx: 0..MAX_CAN_BUSES-1, can_id: 1..3
   bool AttachActuator(uint8_t bus_idx, ActuatorType type,
                       const std::string& name, uint8_t can_id);
 
-  /* ── Life-cycle ───────────────────────────────────────────────────────── */
+  /* Life-cycle */
 
-  /**
-   * @brief Start the cyclic control-loop thread.
-   * @param cycle_ns    Loop period in nanoseconds (default 1 ms = 1 000 000 ns)
-   * @param rt_priority SCHED_FIFO priority [0,99]; -1 = normal scheduling
-   * @param bind_cpu    CPU core affinity; -1 = no affinity
-   */
+  // rt_priority / bind_cpu: -1 to skip
   bool Start(uint64_t cycle_ns = 1'000'000, int rt_priority = -1, int bind_cpu = -1);
   void Stop();
 
-  /* ── Actuator API (all thread-safe, delegate to owning CanBus) ────────── */
+  /* Actuator API (all thread-safe, delegate to owning CanBus) */
 
   bool EnableAllActuator();
   bool EnableActuator(const std::string& name);

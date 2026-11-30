@@ -10,7 +10,7 @@
 #include <net/if.h>
 #include <pthread.h>
 // #include <spdlog/sinks/stdout_color_sinks.h>
-// #include <spdlog/spdlog.h> // For logging within SocketCAN (e.g. socket errors) but conflict with AimRT fmt version, so we will initialize logger from outside and avoid including spdlog headers here.
+// #include <spdlog/spdlog.h>  // conflicts with AimRT fmt version
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>

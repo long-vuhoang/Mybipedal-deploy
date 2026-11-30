@@ -1,28 +1,4 @@
-/*
- * @brief CanBus implementation – Robstride EFF (29-bit extended) protocol.
- *
- * Key differences from the previous SFF (standard 11-bit) implementation:
- *
- * 1. SLOT SIZE:  8 bytes (data only)  →  12 bytes (CanFrame = can_id + data).
- *    Actuators write the FULL CanFrame (including the EFF can_id) into their
- *    send slot.  TransmitAll() reads and transmits it verbatim.
- *
- * 2. TX CAN ID:  set by the actuator (includes CAN_EFF_FLAG + comm_type +
- *    extra data).  CanBus never constructs the TX can_id itself.
- *
- * 3. RX KEY EXTRACTOR:  Robstride feedback has motor_id at bits [15:8].
- *    The extractor (frame.can_id >> 8) & 0xFF maps each feedback frame to
- *    the correct per-actuator callback.
- *
- * 4. RX CALLBACK:  stores the full CanFrame (can_id + data) in recv_slot_ so
- *    the actuator's ParseFeedback() can decode both the status bits in the
- *    can_id and the data payload.
- *
- * Command routing (unchanged logic, new slot semantics):
- * ───────────────────────────────────────────────────────
- *  PERIODIC  : actuator writes full CanFrame → TransmitAll() sends each cycle.
- *  ONE-SHOT  : SendOnce() → write → copy to local frame → zero slot → transmit.
- */
+// CanBus implementation (Robstride EFF protocol).
 
 #include "internal/can_bus.h"
 
@@ -37,7 +13,7 @@ using namespace std::chrono_literals;
 
 namespace xyber {
 
-// ── Construction / destruction ───────────────────────────────────────────────
+// Construction / destruction
 
 CanBus::CanBus(const std::string& interface) : interface_(interface) {
   send_buf_.fill(0);
@@ -45,24 +21,7 @@ CanBus::CanBus(const std::string& interface) : interface_(interface) {
 
   socket_can_ = SocketCAN::get(interface_);
 
-  /*
-   * Set the RX key extractor for Robstride EFF feedback frames.
-   *
-   * Robstride feedback (comm_type=0x02) CAN ID layout:
-   *   bits [31:24] = 0x02
-   *   bits [23:8]  = extra_data  (status flags, device_id in [7:0])
-   *   bits [15:8]  = motor_id    ← this is the dispatch key
-   *   bits [7:0]   = host_id (0x00 in feedback)
-   *
-   * The RX callback is registered with key = motor_id (1–3).
-   * Extractor: (frame.can_id >> 8) & 0xFF  → motor_id.
-   *
-   * Note: SocketCAN::get() returns a shared singleton per interface.
-   * Setting the extractor here affects all users of the same interface.
-   * Since all buses in this codebase are Robstride-only, the extractor is
-   * consistent and idempotent across multiple CanBus instances on the same
-   * interface string.
-   */
+  // RX key = motor_id at bits [15:8]. Extractor is shared per interface.
   socket_can_->set_key_extractor([](const can_frame& f) -> CanCbkId {
     return static_cast<CanCbkId>((f.can_id >> 8) & 0xFF);
   });
@@ -76,7 +35,7 @@ CanBus::~CanBus() {
   }
 }
 
-// ── Registration ─────────────────────────────────────────────────────────────
+// Registration
 
 bool CanBus::RegisterActuator(Actuator* actr) {
   if (!actr) return false;
@@ -102,26 +61,11 @@ bool CanBus::RegisterActuator(Actuator* actr) {
     return false;
   }
 
-  /*
-   * SetDataFiled() points the actuator's send_slot_ / recv_slot_ pointers
-   * directly at its 12-byte CanFrame slot in our send_buf_ / recv_buf_.
-   * Offset = (id-1) * sizeof(CanFrame) — computed inside the actuator.
-   */
   actr->SetDataFiled(send_buf_.data(), recv_buf_.data());
   actuator_by_name_[actr->GetName()] = actr;
   actuator_by_id_[id]                = actr;
 
-  /*
-   * Register a DEDICATED RX callback for this motor's CAN id.
-   *
-   * The key extractor returns (frame.can_id >> 8) & 0xFF, so this callback
-   * fires when a Robstride feedback frame with motor_id == id arrives.
-   *
-   * The callback writes the FULL CanFrame (can_id + data) into recv_slot_
-   * so that RobstrideMotor::ParseFeedback() can read both the status bits
-   * from the extended ID and the position/velocity/torque/temperature from
-   * the data payload.
-   */
+  // RX callback stores the full frame (ID + data) in recv_slot_.
   const size_t slot_offset = sizeof(CanFrame) * static_cast<size_t>(id - 1);
   socket_can_->add_can_callback(
       [this, slot_offset](const can_frame& frame) {
@@ -148,7 +92,7 @@ bool CanBus::HasActuator(const std::string& name) const {
   return actuator_by_name_.count(name) > 0;
 }
 
-// ── Periodic TX: called every cycle by CanDevice control loop ────────────────
+// Periodic TX: called every cycle by CanDevice control loop
 
 void CanBus::TransmitAll() {
   if (actuator_by_id_.empty()) return;
@@ -158,11 +102,7 @@ void CanBus::TransmitAll() {
     const CanFrame* cf = reinterpret_cast<const CanFrame*>(
         send_buf_.data() + sizeof(CanFrame) * static_cast<size_t>(id - 1));
 
-    /*
-     * Skip if the slot has not been written yet (can_id == 0).
-     * This happens before the first SetMitCmd() / SetVelocity() call.
-     * Avoids transmitting a malformed frame with can_id=0 on startup.
-     */
+    // skip slots not written yet (can_id == 0)
     if (cf->can_id == 0) continue;
 
     can_frame frame{};
@@ -174,7 +114,7 @@ void CanBus::TransmitAll() {
   }
 }
 
-// ── SendOnce: one-shot command transmission ───────────────────────────────────
+// SendOnce: one-shot command transmission
 
 void CanBus::SendOnce(Actuator* actr, const std::function<void()>& cmd_fn) {
   can_frame frame{};
@@ -200,7 +140,7 @@ void CanBus::SendOnce(Actuator* actr, const std::function<void()>& cmd_fn) {
   socket_can_->transmit(frame);   /* step 4: fire exactly once */
 }
 
-// ── Enable / Disable ─────────────────────────────────────────────────────────
+// Enable / Disable
 
 bool CanBus::EnableAll() {
   for (const auto& [name, actr] : actuator_by_name_) {
@@ -255,7 +195,7 @@ bool CanBus::DisableActuator(const std::string& name) {
   return ret == ActuatorState::STATE_DISABLE;
 }
 
-// ── One-shot config commands ──────────────────────────────────────────────────
+// One-shot config commands
 
 void CanBus::ClearError(const std::string& name) {
   auto* actr = GetActuator(name);
@@ -272,28 +212,17 @@ void CanBus::SetHomingPosition(const std::string& name) {
 void CanBus::SaveConfig(const std::string& name) {
   auto* actr = GetActuator(name);
   if (!actr) return;
-  /*
-   * For Robstride, SaveConfig() is a no-op (motor firmware persists config
-   * automatically).  SendOnce() will transmit a zeroed frame harmlessly.
-   */
+  // No-op for Robstride.
   SendOnce(actr, [&]() { actr->SaveConfig(); });
 }
 
-// ── SetMode (one-shot, mode tracked internally by actuator) ──────────────────
+// SetMode (one-shot, mode tracked internally by actuator)
 
 bool CanBus::SetMode(const std::string& name, ActuatorMode mode) {
   auto* actr = GetActuator(name);
   if (!actr) return false;
 
-  /*
-   * Protocol note: Robstride requires the motor to be disabled before changing
-   * the run mode.  Recommended caller sequence:
-   *   DisableActuator(name) → SetMode(name, mode) → EnableActuator(name)
-   *
-   * SetMode() here only writes the COMM_SET_PARAM frame for PARAM_RUN_MODE.
-   * The actuator tracks current_mode_ internally; GetMode() returns the new
-   * mode immediately after SetMode() returns (no round-trip verification).
-   */
+  // Motor must be disabled before changing mode.
   SendOnce(actr, [&]() { actr->SetMode(mode); });
 
   /* Verify by reading back the internally tracked mode. */
@@ -301,7 +230,7 @@ bool CanBus::SetMode(const std::string& name, ActuatorMode mode) {
   return actr->GetMode() == mode;
 }
 
-// ── Getters ───────────────────────────────────────────────────────────────────
+// Getters
 
 float CanBus::GetTempure(const std::string& name) {
   auto* actr = GetActuator(name);
@@ -352,7 +281,7 @@ float CanBus::GetPosition(const std::string& name) {
   return actr->GetPosition();
 }
 
-// ── Periodic setters ──────────────────────────────────────────────────────────
+// Periodic setters
 
 void CanBus::SetEffort(const std::string& name, float cur) {
   auto* actr = GetActuator(name);

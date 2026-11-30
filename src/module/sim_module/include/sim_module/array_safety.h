@@ -21,11 +21,8 @@
 #include <cstdio>
 #include <cstring>
 
-// 提供了 sizeof() 运算符和标准库函数的安全替代方案,用于处理原始字符数组中的
-// 以空字符结尾的(C风格)字符串。
-// 这些函数使用编译时数组大小来限制读写操作在数组边界内。当数组大小无法在编译时
-// 确定时(例如当数组退化为指针时),它们会触发编译错误。
-// 它们不执行运行时边界检查。
+// Bounds-safe replacements for C-string functions on fixed-size arrays.
+// Sizes are checked at compile time only.
 
 namespace mujoco {
 namespace sample_util {

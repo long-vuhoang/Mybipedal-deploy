@@ -7,53 +7,53 @@ aimrt:
           node_name: mybipedal_rl_ctrl_node
           executor_type: MultiThreaded # SingleThreaded/StaticSingleThreaded/MultiThreaded
           executor_thread_num: 4
-  log: # 日志配置
+  log: # Log
     core_lvl: INFO # Trace/Debug/Info/Warn/Error/Fatal/Off
     backends:
-      - type: console # 控制台
-      - type: rotate_file # 文件
+      - type: console # console
+      - type: rotate_file # file
         options:
           path: ./log
           filename: mybipedal_rl_ctrl.log
           max_file_size_m: 4
           max_file_num: 10
-  executor: # 执行器配置
+  executor: # Executors
     executors:
-      - name: rl_control_pub_thread # 创建一个单线程执行器
+      - name: rl_control_pub_thread # single-thread executor
         type: simple_thread
-        thread_sched_policy: SCHED_FIFO:70   # thấp hơn CAN (80)
-        thread_bind_cpu: [6]                 # một core A76
+        thread_sched_policy: SCHED_FIFO:70   # below CAN (80)
+        thread_bind_cpu: [6]                 # one A76 core
       - name: joy_stick_pub_thread
         type: simple_thread
-  channel: # 消息队列相关配置
-    backends: # 消息队列后端配置
+  channel: # Channel
+    backends: # backends
       - type: local
       - type: ros2
-    pub_topics_options: # 为 publish topic 选择后端
+    pub_topics_options: # publish topic backends
       - topic_name: "(.*)"
         enable_backends: [local]
-    sub_topics_options: # 为 subscribe topic 选择后端
+    sub_topics_options: # subscribe topic backends
       - topic_name: "(.*)"
         enable_backends: [local]
-  rpc: # rpc相关配置
-    backends: # rpc后端配置
+  rpc: # RPC
+    backends: # backends
       - type: local
       - type: ros2
-    clients_options: # 为 client 选择后端
+    clients_options: # client backends
       - func_name: "(.*)"
         enable_backends: [local]
-    servers_options: # 为 server 选择后端
+    servers_options: # server backends
       - func_name: "(.*)"
         enable_backends: [local]
-  module: # 模块配置
-    pkgs: # 要加载的动态库配置
+  module: # Module
+    pkgs: # shared libraries to load
       - path: ./libpkg1.so
         enable_modules:
           - JoyStickModule
           - ControlModule
           - ImuModule
           - JointDriverModule
-    modules: # 模块
+    modules: # modules
       - name: JoyStickModule
         log_lvl: INFO
         cfg_file_path: ./cfg/joy_stick_module/joy_mybipedal.yaml

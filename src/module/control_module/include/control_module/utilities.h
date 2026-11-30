@@ -6,11 +6,11 @@
 
 using namespace std::chrono;
 
-// 节流器
+// Throttler
 bool Throttler(const time_point<high_resolution_clock> now, time_point<high_resolution_clock> &last,
                const milliseconds interval);
 
-// 滤波器
+// Filter
 template <typename T>
 class filter {
  public:
@@ -21,7 +21,7 @@ class filter {
   virtual void clear(void) = 0;
 };
 
-// 数字低通滤波器
+// Low-pass filter
 template <typename T>
 class digital_lp_filter : public filter<T> {
  public:

@@ -1,34 +1,6 @@
 #pragma once
 
-// =============================================================================
-//  oled_module.h  –  AimRT module that drives the SSD1306 OLED display
-//
-//  Architecture
-//  ────────────
-//  AimRT executor (oled_pub_thread)
-//    └─ MainLoop()          – event-driven UI loop (200 ms tick)
-//         ├─ pop EventQueue
-//         ├─ handleEvent / renderUI
-//         └─ auto-sleep check
-//
-//  std::thread  gpio_thread_  [SCHED_OTHER, lowest priority]
-//    └─ polls encoder CLK/DT + SW + back-button via libgpiod
-//       pushes Event into EventQueue
-//
-//  std::thread  stats_thread_  [SCHED_OTHER, lowest priority]
-//    └─ reads /proc/stat, /proc/meminfo, /sys/class/thermal  ~1 Hz
-//       writes into SharedData
-//
-//  AimRT subscribers (called on AimRT channel threads):
-//    /joint_states    → SharedData::joints
-//    /imu_data        → SharedData::imu_*
-//    /joy_vel / joy   → SharedData::joy_*
-//
-//  Priority rationale (RK3588):
-//    Policy inference + IMU streaming + joint control run at RT priority.
-//    GPIO polling and SBC stats are best-effort; they never block the
-//    AimRT executor or any real-time thread.
-// =============================================================================
+// SSD1306 OLED module: UI loop on AimRT executor, GPIO and stats on low-priority threads.
 
 #include <atomic>
 #include <memory>
@@ -58,14 +30,14 @@ class OledModule : public aimrt::ModuleBase {
   void Shutdown() override;
 
  private:
-  // ── AimRT main loop (runs on executor) ───────────────────────────────────
+  // AimRT main loop (runs on executor)
   bool MainLoop();
   auto GetLogger() { return core_.GetLogger(); }
-  // ── Background thread bodies ──────────────────────────────────────────────
+  // Background thread bodies
   void GpioThreadFunc();   ///< encoder + buttons → EventQueue
   void StatsThreadFunc();  ///< SBC stats → SharedData
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
+  // Helpers
   void SetThreadLowestPriority(std::thread& t);
 
  private:
