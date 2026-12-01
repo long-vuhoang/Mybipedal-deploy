@@ -5,17 +5,21 @@
 ## Giới thiệu
 
 Mybipedal là robot hai chân mã nguồn mở, thiết kế dạng module, có 10 bậc tự do (5 bậc mỗi chân), điều khiển dáng đi bằng học tăng cường (reinforcement learning).
-Phần mềm dựa trên stack mã nguồn mở [X1](https://github.com/AgibotTech/agibot_x1_infer) của AgiBot và dùng [AimRT](https://aimrt.org/) làm middleware. Tôi đã tự nghiên cứu, thử nghiệm và viết lại tầng phần cứng để chạy trên robot của mình, vốn được lắp từ linh kiện phổ thông bán sẵn trên thị trường: IMU DM-IMU-L1, động cơ Robstride, bộ chuyển USB2CAN và màn hình OLED hiển thị trạng thái.
+Phần mềm dựa trên stack mã nguồn mở [X1](https://github.com/AgibotTech/agibot_x1_infer) của AgiBot và dùng [AimRT](https://aimrt.org/) làm middleware. Mình tự nghiên cứu, thử nghiệm và viết lại tầng phần cứng để chạy trên robot của mình, tự thiết kế 3D phần vỏ và lắp ráp từ linh kiện phổ thông bán sẵn trên thị trường: IMU DM-IMU-L1, động cơ Robstride, bộ chuyển USB2CAN và màn hình OLED hiển thị trạng thái.
 Repo này chứa phần mềm của robot: suy luận mô hình, driver phần cứng và mô phỏng.
 
 Hướng dẫn chi tiết về framework `AimRT` có tại [trang chủ AimRT](https://aimrt.org/).
 
+### Realife Hardware deploy
 
-![x1](doc/Mybipedal.jpg)
+![mybipedal](doc/Mybipedal.jpg)
 ![walk1](doc/gifs/01_walk1.gif)
 ![turn1](doc/gifs/02_turn1.gif)
 ![moveside](doc/gifs/03_walkside.gif)
 ![walk2](doc/gifs/04_walk2.gif)
+
+### Mujuco deploy (Hardware simulation)
+![mybipeda](doc/gifs/05_idle.gif)
 
 ## Sơ đồ kiến trúc phần mềm
 

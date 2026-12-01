@@ -10,12 +10,16 @@ This repository contains the robot software: model inference, hardware drivers a
 
 For detailed tutorials on `AimRT` framework, please visit the [AimRT official website](https://aimrt.org/).
 
+### Realife Hardware deploy
 
-![x1](doc/Mybipedal.jpg)
+![mybipedal](doc/Mybipedal.jpg)
 ![walk1](doc/gifs/01_walk1.gif)
 ![turn1](doc/gifs/02_turn1.gif)
 ![moveside](doc/gifs/03_walkside.gif)
 ![walk2](doc/gifs/04_walk2.gif)
+
+### Mujuco deploy (Hardware simulation)
+![mybipeda](doc/gifs/05_idle.gif)
 
 ## Software Architecture Diagram
 
